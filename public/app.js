@@ -139,7 +139,21 @@ function updateMuteUi() {
 
 /* ---------------- CONFETTI (RESPECTS REDUCED MOTION) ---------------- */
 
+let confettiRafId = null;
+
+function stopConfetti() {
+  if (confettiRafId !== null) {
+    cancelAnimationFrame(confettiRafId);
+    confettiRafId = null;
+  }
+  const canvas = $("confetti-canvas");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+}
+
 function launchConfetti() {
+  stopConfetti();
   if (state.reducedMotion) return;
   const canvas = $("confetti-canvas");
   if (!canvas) return;
@@ -166,6 +180,8 @@ function launchConfetti() {
   function step() {
     frames++;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const alpha = frames > 50 ? Math.max(0, 1 - (frames - 50) / 25) : 1;
+    ctx.globalAlpha = alpha;
     for (const p of pieces) {
       p.x += p.vx;
       p.y += p.vy;
@@ -177,13 +193,15 @@ function launchConfetti() {
       ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
       ctx.restore();
     }
-    if (frames < 120) {
-      requestAnimationFrame(step);
+    ctx.globalAlpha = 1;
+    if (frames < 75) {
+      confettiRafId = requestAnimationFrame(step);
     } else {
+      confettiRafId = null;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
   }
-  requestAnimationFrame(step);
+  confettiRafId = requestAnimationFrame(step);
 }
 
 /* ---------------- C SYNTAX HIGHLIGHTER ---------------- */
@@ -228,7 +246,17 @@ function showView(name) {
   if (state.activeView === "quiz" && name !== "quiz") {
     stopQuestionTimer();
   }
+  if (name !== "results") {
+    stopConfetti();
+  }
   state.activeView = name;
+  document.body.classList.toggle("in-quiz", name === "quiz");
+
+  const bar = $("app-topbar");
+  const menuBtn = $("mobile-menu-btn");
+  bar?.classList.remove("menu-open");
+  menuBtn?.setAttribute("aria-expanded", "false");
+
   document.querySelectorAll(".view").forEach((el) => {
     el.classList.toggle("active", el.id === `view-${name}`);
   });
@@ -283,6 +311,15 @@ function renderProfileState() {
       ? "Boss Set (15 · Unlocked)"
       : `Boss Set (15 · Finish ${Math.max(0, 3 - p.rankedCompleted)} more quiz)`;
     bossOpt.disabled = !p.bossUnlocked;
+  }
+
+  const bossDeckPill = $("practice-boss-deck-pill");
+  if (bossDeckPill) {
+    bossDeckPill.textContent = p.bossUnlocked ? "Unlocked" : `${p.rankedCompleted} / 3 quizzes`;
+  }
+  const bossDeckBtn = $("practice-boss-deck-btn");
+  if (bossDeckBtn) {
+    bossDeckBtn.classList.toggle("unlocked", p.bossUnlocked);
   }
 
   if (p.registered && p.playerName) {
@@ -446,19 +483,29 @@ function renderRankedQuestion(q) {
   state.ranked.locked = false;
 
   const badge = $("quiz-round-badge");
-  badge.textContent = ROUND_LABELS[q.round] || q.round.toUpperCase();
+  const roundName = q.round.charAt(0).toUpperCase() + q.round.slice(1);
+  badge.textContent = `${roundName} · Q${q.roundIndex + 1}/10`;
   badge.className = `round-tag ${q.round}`;
 
-  $("quiz-progress").textContent = `Q ${q.roundIndex + 1} / 10 (${q.index + 1}/30)`;
-  $("quiz-topic").textContent = q.topic;
-  $("quiz-score").textContent = `${state.ranked.score} pts`;
-  $("quiz-streak").textContent = `Streak ${state.ranked.streak}`;
   $("quiz-prompt").textContent = q.prompt;
+
+  const tickBar = $("quiz-tick-bar");
+  if (tickBar) {
+    tickBar.textContent = "";
+    for (let i = 0; i < 10; i++) {
+      const seg = document.createElement("span");
+      seg.className = "quiz-tick-seg";
+      if (i < q.roundIndex) seg.classList.add("done");
+      else if (i === q.roundIndex) seg.classList.add("current");
+      tickBar.appendChild(seg);
+    }
+  }
 
   const codeWrap = $("quiz-code-wrap");
   if (q.codeSnippet) {
     codeWrap.classList.remove("hidden");
     renderHighlightedCCode($("quiz-code"), q.codeSnippet);
+    codeWrap.scrollTop = 0;
   } else {
     codeWrap.classList.add("hidden");
     $("quiz-code").textContent = "";
@@ -468,6 +515,7 @@ function renderRankedQuestion(q) {
   const optionsEl = $("quiz-options");
   optionsEl.textContent = "";
 
+  const OPTION_LETTERS = ["A", "B", "C", "D"];
   q.options.forEach((optText, idx) => {
     const btn = document.createElement("button");
     btn.type = "button";
@@ -475,7 +523,7 @@ function renderRankedQuestion(q) {
 
     const keySpan = document.createElement("span");
     keySpan.className = "option-key";
-    keySpan.textContent = String(idx + 1);
+    keySpan.textContent = OPTION_LETTERS[idx] || String(idx + 1);
 
     const textSpan = document.createElement("span");
     textSpan.textContent = optText;
@@ -510,8 +558,8 @@ async function submitRankedAnswer(selectedIndex, timedOut) {
 
     state.ranked.score = res.score;
     state.ranked.streak = res.streak;
-    $("quiz-score").textContent = `${res.score} pts`;
-    $("quiz-streak").textContent = `Streak ${res.streak}`;
+    if ($("quiz-score")) $("quiz-score").textContent = `${res.score} pts`;
+    if ($("quiz-streak")) $("quiz-streak").textContent = `Streak ${res.streak}`;
 
     const toast = $("quiz-feedback");
     toast.classList.remove("hidden", "ok", "bad");
@@ -542,7 +590,6 @@ async function submitRankedAnswer(selectedIndex, timedOut) {
         void loadPlayerProfile();
       } else if (res.roundEnded) {
         playSound("round");
-        launchConfetti();
         renderRoundReview(res.completedRound, res.roundReview);
       } else if (res.nextQuestion) {
         renderRankedQuestion(res.nextQuestion);
@@ -667,16 +714,14 @@ async function advanceToNextRound() {
 
 function renderFinalResults(summary, lastRoundReview) {
   playSound("unlock");
-  launchConfetti();
 
   $("results-headline").textContent = `${summary.playerName} completed all 3 rounds`;
-  $("results-sub").textContent = `Global rank #${summary.rank} · Total XP: ${summary.totalXp} XP (${summary.rankedCompleted} ranked runs)`;
+  $("results-sub").textContent = `Global rank #${summary.rank} · ${summary.rankedCompleted} ranked runs`;
 
   $("res-score").textContent = `${summary.score} pts`;
   $("res-accuracy").textContent = `${summary.rawCorrect} / ${summary.totalQuestions}`;
   $("res-time").textContent = formatMs(summary.totalTimeMs);
   $("res-rank").textContent = `#${summary.rank}`;
-  $("res-xp").textContent = `+${summary.xpEarned} XP`;
 
   const splitEl = $("res-round-split");
   splitEl.textContent = "";
@@ -730,6 +775,7 @@ function renderFinalResults(summary, lastRoundReview) {
 
   buildReviewItems($("final-round-review-list"), lastRoundReview || []);
   showView("results");
+  launchConfetti();
 }
 
 /* ---------------- PRACTICE & BOSS MODE ---------------- */
@@ -822,6 +868,7 @@ function renderPracticeQuestion() {
 
   const optsEl = $("practice-options");
   optsEl.textContent = "";
+  const OPTION_LETTERS = ["A", "B", "C", "D"];
   q.options.forEach((optText, idx) => {
     const btn = document.createElement("button");
     btn.type = "button";
@@ -829,7 +876,7 @@ function renderPracticeQuestion() {
 
     const keySpan = document.createElement("span");
     keySpan.className = "option-key";
-    keySpan.textContent = String(idx + 1);
+    keySpan.textContent = OPTION_LETTERS[idx] || String(idx + 1);
 
     const textSpan = document.createElement("span");
     textSpan.textContent = optText;
@@ -900,53 +947,122 @@ function nextPracticeQuestion() {
 
 /* ---------------- SCROLL REVEAL & VIDEO ---------------- */
 
+const MOTIF_STAGES = {
+  write: {
+    filename: "quiz.c",
+    pill: "01. Write",
+    cmd: "edit quiz.c",
+    code: '#include <stdio.h>\n\nint main(void) {\n    int x = 5;\n    printf("%d\\n", x++);\n    return 0;\n}',
+  },
+  compile: {
+    filename: "quiz.c",
+    pill: "02. Compile",
+    cmd: "gcc -std=c11 -Wall -c quiz.c",
+    code: '#include <stdio.h>\n// Checking syntax & types...\nint x = 5;           // ok: int\nprintf("%d\\n", x++); // ok: int\n// 0 errors, 0 warnings',
+  },
+  link: {
+    filename: "quiz",
+    pill: "03. Link",
+    cmd: "gcc quiz.c -o quiz",
+    code: '// Linking C standard library:\n#include <stdio.h>\nint printf(const char *fmt, ...);\n// printf linked -> quiz ready',
+  },
+  run: {
+    filename: "./quiz",
+    pill: "04. Run",
+    cmd: "./quiz",
+    code: '// Terminal output:\n5\n\n// x++ prints 5, then adds 1.',
+  },
+};
+
+function setMotifStage(stageKey) {
+  const cfg = MOTIF_STAGES[stageKey] || MOTIF_STAGES.write;
+  const card = $("motif-card");
+  if (!card) return;
+  if (card.dataset.activeStage === stageKey) return;
+  card.dataset.activeStage = stageKey;
+
+  card.classList.remove("stage-write", "stage-compile", "stage-link", "stage-run");
+  card.classList.add(`stage-${stageKey}`);
+
+  const fileEl = $("motif-filename");
+  const pillEl = $("motif-stage-pill");
+  const cmdEl = $("motif-cmd");
+  const codeEl = $("motif-code");
+
+  if (fileEl) fileEl.textContent = cfg.filename;
+  if (pillEl) pillEl.textContent = cfg.pill;
+  if (cmdEl) cmdEl.textContent = cfg.cmd;
+  if (codeEl) renderHighlightedCCode(codeEl, cfg.code);
+
+  document.querySelectorAll(".pipe-node[data-pipe]").forEach((n) => {
+    n.classList.toggle("active", n.dataset.pipe === stageKey);
+  });
+  document.querySelectorAll(".stage-tab[data-stage-btn]").forEach((b) => {
+    b.classList.toggle("active", b.dataset.stageBtn === stageKey);
+  });
+  document.querySelectorAll(".story-step[data-stage]").forEach((s) => {
+    s.classList.toggle("is-active", s.dataset.stage === stageKey);
+  });
+
+  if (!state.reducedMotion && window.gsap && codeEl) {
+    window.gsap.fromTo(codeEl, { opacity: 0.4, y: 6 }, { opacity: 1, y: 0, duration: 0.28, ease: "power2.out" });
+  }
+}
+
 function setupScrollStory() {
-  const scrollTargets = document.querySelectorAll(
-    ".reveal-block, .scroll-rising, .highlight-sweep, .level-card"
-  );
-  if (state.reducedMotion || !("IntersectionObserver" in window)) {
-    scrollTargets.forEach((el) => el.classList.add("in-view"));
-  } else {
+  setMotifStage("write");
+
+  document.querySelectorAll(".stage-tab[data-stage-btn]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const targetStage = btn.dataset.stageBtn;
+      setMotifStage(targetStage);
+      const stepEl = document.getElementById(`step-${targetStage}`);
+      if (stepEl && window.innerWidth < 820) {
+        stepEl.scrollIntoView({ behavior: state.reducedMotion ? "auto" : "smooth", block: "nearest" });
+      }
+    });
+  });
+
+  if (window.gsap && window.ScrollTrigger && !state.reducedMotion) {
+    window.gsap.registerPlugin(window.ScrollTrigger);
+    const mm = window.gsap.matchMedia();
+
+    mm.add("(max-width: 819px)", () => {
+      setMotifStage("write");
+    });
+
+    mm.add("(min-width: 820px)", () => {
+      document.querySelectorAll(".story-step[data-stage]").forEach((stepEl) => {
+        window.ScrollTrigger.create({
+          trigger: stepEl,
+          start: "top 58%",
+          end: "bottom 42%",
+          onEnter: () => setMotifStage(stepEl.dataset.stage),
+          onEnterBack: () => setMotifStage(stepEl.dataset.stage),
+        });
+      });
+
+      window.gsap.utils.toArray(".little-card").forEach((card, i) => {
+        window.gsap.from(card, {
+          opacity: 0,
+          y: 18,
+          duration: 0.45,
+          delay: (i % 3) * 0.06,
+          ease: "power2.out",
+          scrollTrigger: { trigger: card, start: "top 90%", once: true },
+        });
+      });
+    });
+  } else if ("IntersectionObserver" in window && !state.reducedMotion) {
     const obs = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          if (entry.isIntersecting) {
-            entry.target.classList.add("in-view");
-            obs.unobserve(entry.target);
-          }
+          if (entry.isIntersecting) setMotifStage(entry.target.dataset.stage);
         }
       },
-      { threshold: 0.12 }
+      { threshold: 0.5 }
     );
-    scrollTargets.forEach((el) => obs.observe(el));
-  }
-
-  const demoEditor = document.querySelector(".demo-editor-window");
-  if (demoEditor && !state.reducedMotion) {
-    let parallaxTicking = false;
-    const updateParallax = () => {
-      parallaxTicking = false;
-      if (window.innerWidth <= 860 || state.activeView !== "home") {
-        demoEditor.style.setProperty("--scroll-shift", "0px");
-        return;
-      }
-      const rect = demoEditor.getBoundingClientRect();
-      const viewportCenter = window.innerHeight / 2;
-      const elementCenter = rect.top + rect.height / 2;
-      const offsetRatio = (viewportCenter - elementCenter) / Math.max(window.innerHeight, 1);
-      const shift = Math.max(-14, Math.min(14, offsetRatio * 18));
-      demoEditor.style.setProperty("--scroll-shift", `${shift.toFixed(2)}px`);
-    };
-
-    const scheduleParallax = () => {
-      if (parallaxTicking) return;
-      parallaxTicking = true;
-      window.requestAnimationFrame(updateParallax);
-    };
-
-    window.addEventListener("scroll", scheduleParallax, { passive: true });
-    window.addEventListener("resize", scheduleParallax, { passive: true });
-    updateParallax();
+    document.querySelectorAll(".story-step[data-stage]").forEach((s) => obs.observe(s));
   }
 
   const video = $("launch-video");
@@ -975,6 +1091,14 @@ function setupScrollStory() {
 /* ---------------- EVENTS & KEYBOARD ---------------- */
 
 function setupEvents() {
+  $("mobile-menu-btn")?.addEventListener("click", () => {
+    const bar = $("app-topbar");
+    const btn = $("mobile-menu-btn");
+    if (!bar || !btn) return;
+    const isOpen = bar.classList.toggle("menu-open");
+    btn.setAttribute("aria-expanded", String(isOpen));
+  });
+
   document.querySelectorAll(".nav-btn[data-nav]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const target = btn.getAttribute("data-nav");
@@ -1084,6 +1208,13 @@ function setupEvents() {
     $("practice-topic").value = "all";
     void loadPracticeSet();
   });
+  document.querySelectorAll(".practice-deck-btn[data-pdiff]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      $("practice-difficulty").value = btn.dataset.pdiff;
+      $("practice-topic").value = "all";
+      void loadPracticeSet();
+    });
+  });
   $("practice-topic").addEventListener("change", () => void loadPracticeSet());
   $("practice-reload-btn").addEventListener("click", () => void loadPracticeSet());
   $("practice-next-btn").addEventListener("click", nextPracticeQuestion);
@@ -1092,14 +1223,17 @@ function setupEvents() {
     const tag = document.activeElement?.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 
-    if (e.key >= "1" && e.key <= "4") {
-      const idx = Number(e.key) - 1;
+    const letterMap = { a: 0, b: 1, c: 2, d: 3 };
+    const kLower = e.key.toLowerCase();
+    const keyIdx = e.key >= "1" && e.key <= "4" ? Number(e.key) - 1 : letterMap[kLower];
+
+    if (keyIdx !== undefined) {
       if (state.activeView === "quiz" && !state.ranked.locked) {
         e.preventDefault();
-        void submitRankedAnswer(idx, false);
+        void submitRankedAnswer(keyIdx, false);
       } else if (state.activeView === "practice" && !state.practice.locked) {
         e.preventDefault();
-        void submitPracticeAnswer(idx);
+        void submitPracticeAnswer(keyIdx);
       }
     } else if ((e.key === "Enter" || e.key === " ") && state.activeView === "practice" && state.practice.locked) {
       e.preventDefault();
@@ -1135,20 +1269,10 @@ async function refreshPortableStatus() {
   }
 }
 
-function setupHeroPreviewCode() {
-  const codeEl = $("demo-code");
-  if (!codeEl) return;
-  renderHighlightedCCode(
-    codeEl,
-    '#include <stdio.h>\n\nint main(void) {\n    int a = 5;\n    printf("%d\\n", a++);\n    return 0;\n}'
-  );
-}
-
 (function init() {
   const savedHandle = localStorage.getItem(HANDLE_KEY);
   if (savedHandle) $("player-name").value = savedHandle;
   updateMuteUi();
-  setupHeroPreviewCode();
   setupScrollStory();
   setupEvents();
   void loadPlayerProfile();

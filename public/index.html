@@ -3,22 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>C Quiz Arena — C Programming Quiz</title>
+    <title>C Quiz Arena — College C Programming Quiz</title>
     <meta
       name="description"
-      content="Test your C programming skills across 3 timed rounds (30s, 20s, 12s), unlock untimed practice and Boss sets, earn badges, and climb the Top 5 leaderboard."
+      content="3 timed rounds. 30 questions. Practice C basics, pointers, macros, and memory rules, and see where you rank."
     />
     <link
       rel="icon"
       type="image/svg+xml"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d1117' stroke='%2322c55e' stroke-width='2'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='monospace' font-weight='700' font-size='16' fill='%2322c55e'%3EC%3C/text%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b142c' stroke='%232f6fed' stroke-width='2'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='monospace' font-weight='700' font-size='16' fill='%23ffffff'%3EC%3C/text%3E%3C/svg%3E"
     />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    />
+    <link rel="stylesheet" href="/vendor/fonts.css" />
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
@@ -26,13 +21,23 @@
     <canvas id="confetti-canvas" class="confetti-canvas" aria-hidden="true"></canvas>
 
     <div class="app-shell">
-      <header class="topbar">
+      <header class="topbar" id="app-topbar">
         <button class="brand" id="nav-home" type="button">
-          <span class="brand-mark" aria-hidden="true">&gt;_c</span>
+          <span class="brand-mark" aria-hidden="true">C11</span>
           <span class="brand-title">C Quiz Arena</span>
         </button>
 
-        <nav class="topbar-nav" aria-label="Primary">
+        <button
+          class="btn btn-ghost btn-sm mobile-menu-btn"
+          id="mobile-menu-btn"
+          type="button"
+          aria-expanded="false"
+          aria-controls="primary-nav"
+        >
+          Menu
+        </button>
+
+        <nav class="topbar-nav" id="primary-nav" aria-label="Primary">
           <button class="nav-btn active" data-nav="home" type="button">Home</button>
           <button class="nav-btn" data-nav="practice" type="button" id="nav-practice-btn">
             Practice <span class="lock-pill" id="nav-practice-lock">Locked</span>
@@ -40,13 +45,6 @@
           <button class="nav-btn" data-nav="leaderboard" type="button">Leaderboard</button>
           <button class="nav-btn" data-nav="profile" type="button" id="nav-profile-btn">Profile</button>
         </nav>
-
-        <div class="topbar-tools">
-          <span class="xp-pill" id="topbar-xp" title="Total XP &amp; quizzes finished">0 XP</span>
-          <button class="btn btn-ghost btn-sm" id="sound-toggle-btn" type="button" aria-pressed="false">
-            Sound: On
-          </button>
-        </div>
       </header>
 
       <div id="portable-bar" class="portable-bar hidden" role="status">
@@ -55,218 +53,205 @@
       </div>
 
       <main id="main-content" class="main-content">
-        <!-- LANDING PAGE (SMOOTH SCROLL STORY) -->
+        <!-- HOME SCREEN: ONE REPEATING C CODE CARD MOTIF + LITTLE CARDS DECKS + NAME BOX -->
         <section id="view-home" class="view active">
-          <!-- 1. HERO: TITLE + LIVE INTERACTIVE DEMO SNIPPET + START QUIZ -->
-          <section class="hero-editor reveal-block" aria-labelledby="hero-heading">
-            <div class="hero-copy-col">
-              <div class="hero-top-row">
-                <span class="terminal-pill">$ gcc -std=c11 quiz.c -o quiz</span>
-                <button class="btn btn-ghost btn-sm" type="button" id="skip-intro-btn">
-                  Skip to name ↓
-                </button>
-              </div>
-
-              <h1 id="hero-heading" class="animated-title">
-                <span class="title-line">How well do you</span>
-                <span class="title-line accent-line">know <span class="hero-code-pill">C</span>?</span>
-              </h1>
-
-              <p class="lead">
-                Play 3 quick timed rounds of C programming questions, review explanations after every round, unlock untimed practice, and climb the scoreboard.
-              </p>
-
-              <div class="hero-actions">
-                <a class="btn btn-primary" href="#entry-section" id="hero-start-btn">
-                  Start Quiz →
-                </a>
-                <a class="btn btn-ghost" href="#how-it-works">
-                  How it works ↓
-                </a>
-              </div>
-            </div>
-
-            <!-- Code Editor Preview Window (No mini-game controls) -->
-            <div class="demo-editor-window scroll-rising" aria-labelledby="demo-title">
-              <div class="editor-chrome">
-                <div class="editor-dots" aria-hidden="true">
-                  <span></span><span></span><span></span>
-                </div>
-                <span class="editor-filename" id="demo-title">main.c</span>
-                <span class="demo-tag">C11</span>
-              </div>
-
-              <div class="demo-body">
-                <pre class="code-block demo-snippet"><code id="demo-code"></code></pre>
-                <div class="editor-terminal-line" aria-hidden="true">
-                  <span class="term-prompt">$</span>
-                  <span>gcc -std=c11 main.c -o quiz &amp;&amp; ./quiz</span>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <!-- C-TOPIC MARQUEE STRIP -->
-          <div class="topic-marquee scroll-rising" aria-hidden="true">
-            <div class="topic-marquee-track">
-              <div class="topic-marquee-group">
-                <span class="topic-chip">#include &lt;stdio.h&gt;</span>
-                <span class="topic-chip">int *ptr</span>
-                <span class="topic-chip">for / while</span>
-                <span class="topic-chip">arrays[]</span>
-                <span class="topic-chip">strings</span>
-                <span class="topic-chip">bitwise &amp; |</span>
-                <span class="topic-chip">#define</span>
-                <span class="topic-chip">static</span>
-                <span class="topic-chip">struct</span>
-                <span class="topic-chip">sizeof()</span>
-              </div>
-              <div class="topic-marquee-group">
-                <span class="topic-chip">#include &lt;stdio.h&gt;</span>
-                <span class="topic-chip">int *ptr</span>
-                <span class="topic-chip">for / while</span>
-                <span class="topic-chip">arrays[]</span>
-                <span class="topic-chip">strings</span>
-                <span class="topic-chip">bitwise &amp; |</span>
-                <span class="topic-chip">#define</span>
-                <span class="topic-chip">static</span>
-                <span class="topic-chip">struct</span>
-                <span class="topic-chip">sizeof()</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- 2. HOW IT WORKS (3 ROUNDS: 30s / 20s / 12s) -->
-          <section class="story-section reveal-block" id="how-it-works" aria-labelledby="levels-heading">
-            <div class="split-scroll-grid">
-              <div class="split-sticky-col">
-                <div class="section-head">
-                  <div>
-                    <span class="eyebrow">How it works</span>
-                    <h2 id="levels-heading">
-                      3 rounds, <span class="highlight-sweep">getting faster each step</span>
-                    </h2>
-                  </div>
-                </div>
-
-                <p class="muted">
-                  Every player plays all 3 rounds — Easy, Medium, and Hard — with clear explanations after each round.
-                </p>
-                <span class="mono-tag">30 questions · Server-checked timers</span>
-
-                <div class="unlock-strip">
-                  <div class="unlock-box" id="card-practice-status">
-                    <div>
-                      <strong>Untimed Practice (90 questions)</strong>
-                      <p class="unlock-desc">Study at your own pace with instant answers</p>
-                    </div>
-                    <span id="card-practice-sub">Unlocks after 1 quiz</span>
-                  </div>
-
-                  <div class="unlock-box" id="card-boss-status">
-                    <div>
-                      <strong>Boss Set (15 questions)</strong>
-                      <p class="unlock-desc">Bonus challenge round for top coders</p>
-                    </div>
-                    <span id="card-boss-sub">Unlocks after 3 quizzes</span>
-                  </div>
-                </div>
-              </div>
-
-              <div class="split-steps-col">
-                <div class="level-grid">
-                  <article class="level-card easy scroll-rising">
-                    <div class="level-head">
-                      <span class="round-tag">Round 1 · Easy</span>
-                      <span class="mono-tag">30s / question</span>
-                    </div>
-                    <div class="step-bars" aria-hidden="true"><span></span><span></span><span></span></div>
-                    <h3>C Basics &amp; Loops</h3>
-                    <p class="muted">
-                      Variables, <code>printf</code>/<code>scanf</code>, operators, <code>if</code>/<code>else</code>, loops, and arrays from 50 beginner questions.
-                    </p>
-                    <div class="level-foot">
-                      <span>10 random questions</span>
-                      <span>100 base pts</span>
-                    </div>
-                  </article>
-
-                  <article class="level-card medium scroll-rising">
-                    <div class="level-head">
-                      <span class="round-tag medium">Round 2 · Medium</span>
-                      <span class="mono-tag">20s / question</span>
-                    </div>
-                    <div class="step-bars" aria-hidden="true"><span></span><span></span><span></span></div>
-                    <h3>Pointers &amp; Memory</h3>
-                    <p class="muted">
-                      Pointers, strings, functions, bitwise math, <code>static</code> variables, and structs from 50 intermediate questions.
-                    </p>
-                    <div class="level-foot">
-                      <span>10 random questions</span>
-                      <span>150 base pts</span>
-                    </div>
-                  </article>
-
-                  <article class="level-card hard scroll-rising">
-                    <div class="level-head">
-                      <span class="round-tag hard">Round 3 · Hard</span>
-                      <span class="mono-tag">12s / question</span>
-                    </div>
-                    <div class="step-bars" aria-hidden="true"><span></span><span></span><span></span></div>
-                    <h3>Tricky Outputs &amp; Macros</h3>
-                    <p class="muted">
-                      Double pointers, macro traps, precedence, signed/unsigned bugs, and memory rules from 50 tough questions.
-                    </p>
-                    <div class="level-foot">
-                      <span>10 random questions</span>
-                      <span>200 base pts</span>
-                    </div>
-                  </article>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <!-- 3. VIDEO PREVIEW (MUTED + TAP FOR SOUND) -->
-          <section class="story-video-card reveal-block scroll-rising" id="story-video-section" aria-labelledby="video-heading">
-            <div class="video-head">
-              <div>
-                <span class="eyebrow">Quick preview</span>
-                <h2 id="video-heading">See a 3-round quiz in 20 seconds</h2>
-              </div>
-              <button class="btn btn-ghost btn-sm" type="button" id="video-sound-btn" aria-pressed="false">
-                Tap for sound
+          <!-- Hero Intro Header with Skip Intro -->
+          <div class="hero-intro">
+            <div class="hero-intro-top">
+              <span class="topic-eyebrow">College C11 Challenge</span>
+              <button class="btn btn-ghost btn-sm" type="button" id="skip-intro-btn">
+                Skip intro ↓
               </button>
             </div>
 
-            <div class="video-frame" id="video-frame">
-              <video
-                id="launch-video"
-                src="/brag.mp4"
-                poster="/brag-poster.jpg"
-                autoplay
-                muted
-                loop
-                playsinline
-                preload="metadata"
-              ></video>
-              <div class="video-fallback hidden" id="video-fallback">
-                <span class="mono-tag">Preview unavailable</span>
-                <p class="muted">Click Start Quiz below to jump straight in.</p>
+            <h1 class="hero-title pixel-heading">How well do you know C?</h1>
+            <p class="lead">3 timed rounds. 30 questions. See where you rank.</p>
+            <div class="hero-actions">
+              <a class="btn btn-primary btn-start-xl" href="#entry-section" id="hero-start-btn">Start Quiz →</a>
+              <a class="btn btn-ghost" href="#story-stages">See how it runs ↓</a>
+            </div>
+          </div>
+
+          <!-- Scroll Story: One Repeating C Code Card Motif (Write -> Compile -> Link -> Run) -->
+          <section class="motif-stage" id="story-stages" aria-label="From C code to output">
+            <!-- Left/Top Pinned Code Card that Transforms Across Stages -->
+            <div class="motif-pin-col">
+              <div class="motif-card stage-write" id="motif-card">
+                <div class="motif-chrome">
+                  <div class="motif-dots" aria-hidden="true">
+                    <span></span><span></span><span></span>
+                  </div>
+                  <span class="motif-filename" id="motif-filename">quiz.c</span>
+                  <span class="motif-stage-pill" id="motif-stage-pill">01. Write</span>
+                </div>
+
+                <div class="motif-pipeline" aria-hidden="true">
+                  <span class="pipe-node active" data-pipe="write">Write</span>
+                  <svg width="16" height="10" viewBox="0 0 20 10"><path d="M0 5H18M14 1L18.5 5L14 9" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+                  <span class="pipe-node" data-pipe="compile">Compile</span>
+                  <svg width="16" height="10" viewBox="0 0 20 10"><path d="M0 5H18M14 1L18.5 5L14 9" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+                  <span class="pipe-node" data-pipe="link">Link</span>
+                  <svg width="16" height="10" viewBox="0 0 20 10"><path d="M0 5H18M14 1L18.5 5L14 9" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+                  <span class="pipe-node" data-pipe="run">Run</span>
+                </div>
+
+                <pre class="code-block motif-code-block"><code id="motif-code"></code></pre>
+
+                <div class="motif-console" id="motif-console">
+                  <span class="console-prompt">$</span>
+                  <span id="motif-cmd">edit quiz.c</span>
+                </div>
+
+                <div class="motif-stage-tabs" role="tablist" aria-label="Jump to stage">
+                  <button class="stage-tab active" type="button" data-stage-btn="write">1. Write</button>
+                  <button class="stage-tab" type="button" data-stage-btn="compile">2. Compile</button>
+                  <button class="stage-tab" type="button" data-stage-btn="link">3. Link</button>
+                  <button class="stage-tab" type="button" data-stage-btn="run">4. Run</button>
+                </div>
               </div>
+            </div>
+
+            <!-- Right Story Beats (Max 2 short lines each, plain English) -->
+            <div class="motif-steps-col">
+              <article class="story-step is-active" data-stage="write" id="step-write">
+                <span class="step-kicker">Step 01 · Write</span>
+                <h2>Read real C code</h2>
+                <p class="muted">
+                  Real C syntax, pointers, loops, strings, and structs.<br />
+                  50 Easy, 50 Medium, and 50 Hard questions.
+                </p>
+              </article>
+
+              <article class="story-step" data-stage="compile" id="step-compile">
+                <span class="step-kicker amber-text">Step 02 · Compile</span>
+                <h2>Beat the shrinking clock</h2>
+                <p class="muted">
+                  30s Easy, 20s Medium, and 12s Hard per question.<br />
+                  Faster answers and streaks score bonus points.
+                </p>
+              </article>
+
+              <article class="story-step" data-stage="link" id="step-link">
+                <span class="step-kicker red-text">Step 03 · Link</span>
+                <h2>Unlock extra question decks</h2>
+                <p class="muted">
+                  Finish 1 quiz to unlock 90 Untimed Practice questions.<br />
+                  Finish 3 quizzes to unlock the 15-question Boss Set.
+                </p>
+              </article>
+
+              <article class="story-step" data-stage="run" id="step-run">
+                <span class="step-kicker blue-text">Step 04 · Run</span>
+                <h2>See every answer explained</h2>
+                <p class="muted">
+                  Review "Why?" after every round with weak-spot stats.<br />
+                  Check your rank on the live scoreboard.
+                </p>
+              </article>
             </div>
           </section>
 
-          <!-- 4. TOP 5 LEADERBOARD -->
-          <section class="story-section reveal-block" aria-labelledby="top5-heading">
-            <div class="panel-card scroll-rising">
+          <!-- Home Topic & Round Little Cards -->
+          <section class="home-section" aria-labelledby="decks-heading">
+            <div class="section-head">
+              <div>
+                <h2 id="decks-heading">Rounds &amp; Topic Decks</h2>
+                <p class="muted">Everyone plays all 3 rounds (30 questions total)</p>
+              </div>
+              <span class="mono-tag">150 Ranked · 90 Practice · 15 Boss</span>
+            </div>
+
+            <div class="little-cards-grid">
+              <article class="little-card card-blue">
+                <div class="lc-top">
+                  <span class="lc-pill">Round 1 · 30s/Q</span>
+                  <span class="lc-count">50 Q</span>
+                </div>
+                <h3>C Syntax &amp; Control Flow</h3>
+                <p>Variables, printf/scanf, conditionals, loops, arrays, and core functions.</p>
+                <div class="lc-foot">10 random questions</div>
+              </article>
+
+              <article class="little-card card-amber">
+                <div class="lc-top">
+                  <span class="lc-pill">Round 2 · 20s/Q</span>
+                  <span class="lc-count">50 Q</span>
+                </div>
+                <h3>Pointers, Structs &amp; Bitwise</h3>
+                <p>Pointer arithmetic, bitwise masks, static locals, strings, and heap memory.</p>
+                <div class="lc-foot">10 random questions</div>
+              </article>
+
+              <article class="little-card card-red">
+                <div class="lc-top">
+                  <span class="lc-pill">Round 3 · 12s/Q</span>
+                  <span class="lc-count">50 Q</span>
+                </div>
+                <h3>Macros &amp; Edge Cases</h3>
+                <p>Double pointers, macro traps, precedence rules, and tricky undefined behaviour.</p>
+                <div class="lc-foot">10 random questions</div>
+              </article>
+
+              <article class="little-card card-dark unlock-card" id="card-practice-status">
+                <div class="lc-top">
+                  <span class="lc-pill" id="card-practice-sub">0 / 1 quizzes</span>
+                  <span class="lc-count">90 Q</span>
+                </div>
+                <h3>Untimed Practice Decks</h3>
+                <p>Browse Easy, Medium, and Hard C topics at your own speed after 1 quiz.</p>
+                <div class="lc-foot">Unlocks after 1 completed quiz</div>
+              </article>
+
+              <article class="little-card card-dark-red unlock-card" id="card-boss-status">
+                <div class="lc-top">
+                  <span class="lc-pill" id="card-boss-sub">0 / 3 quizzes</span>
+                  <span class="lc-count">15 Q</span>
+                </div>
+                <h3>Boss Set Challenge</h3>
+                <p>Curated tricky C output problems unlocked after 3 completed quizzes.</p>
+                <div class="lc-foot">Unlocks after 3 completed quizzes</div>
+              </article>
+            </div>
+          </section>
+
+          <!-- Video Preview + Top 5 Split -->
+          <section class="home-section home-media-grid" aria-label="Preview video and Top 5">
+            <div class="panel-card" id="story-video-section">
+              <div class="video-head">
+                <div>
+                  <h2>Quick Preview</h2>
+                  <p class="muted">See how a 3-round quiz works in 20 seconds</p>
+                </div>
+                <button class="btn btn-ghost btn-sm" type="button" id="video-sound-btn" aria-pressed="false">
+                  Tap for sound
+                </button>
+              </div>
+              <div class="video-frame" id="video-frame">
+                <video
+                  id="launch-video"
+                  src="/brag.mp4"
+                  poster="/brag-poster.jpg"
+                  autoplay
+                  muted
+                  loop
+                  playsinline
+                  preload="metadata"
+                ></video>
+                <div class="video-fallback hidden" id="video-fallback">
+                  <span class="mono-tag">Preview offline</span>
+                  <p class="muted">Enter your name below to start the quiz.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel-card">
               <div class="telemetry-head">
                 <div>
-                  <span class="eyebrow">Scoreboard</span>
-                  <h2 id="top5-heading">Top 5 players</h2>
+                  <h2 id="top5-heading">Top 5 Players</h2>
+                  <p class="muted">Live rankings</p>
                 </div>
                 <button class="text-link" type="button" id="go-leaderboard-btn">
-                  Full leaderboard →
+                  Full board →
                 </button>
               </div>
 
@@ -288,17 +273,17 @@
               </div>
 
               <ol class="mini-board" id="home-mini-board">
-                <li class="mini-empty">No completed quizzes yet. Be the first!</li>
+                <li class="mini-empty">No completed quizzes yet.</li>
               </ol>
             </div>
           </section>
 
-          <!-- 5. PLAYER NAME BOX WITH START -->
-          <section class="story-entry-card reveal-block scroll-rising" id="entry-section" aria-labelledby="entry-heading">
-            <div class="eyebrow">Ready to play</div>
-            <h2 id="entry-heading">Enter your name to start</h2>
+          <!-- Final Story Beat: Player Name Entry & Start Quiz -->
+          <section class="story-entry-card" id="entry-section" aria-labelledby="entry-heading">
+            <span class="topic-eyebrow">Ready to start</span>
+            <h2 id="entry-heading">Enter your name to begin</h2>
             <p class="muted" id="returning-banner">
-              Pick a unique player name (2–24 characters). Returning devices are remembered automatically.
+              Choose a unique player name (2–24 characters). Returning devices are remembered automatically.
             </p>
 
             <form id="start-ranked-form" class="entry-form" novalidate>
@@ -311,11 +296,12 @@
                     type="text"
                     minlength="2"
                     maxlength="24"
-                    placeholder="alex_c11"
+                    placeholder="Enter your name"
                     autocomplete="nickname"
+                    spellcheck="false"
                     required
                   />
-                  <button class="btn btn-primary" type="submit" id="start-ranked-btn">
+                  <button class="btn btn-primary btn-start-xl" type="submit" id="start-ranked-btn">
                     Start Quiz
                   </button>
                   <button class="btn btn-ghost" type="button" id="go-practice-btn">
@@ -328,55 +314,28 @@
           </section>
         </section>
 
-        <!-- PROFILE & BADGES PAGE -->
-        <section id="view-profile" class="view" aria-labelledby="profile-heading">
-          <div class="panel-card" id="profile-panel">
-            <div class="panel-head">
-              <div>
-                <span class="eyebrow">Student profile</span>
-                <h2 id="profile-heading">Your XP &amp; badges</h2>
-                <p class="muted" id="profile-summary-line">
-                  Saved automatically on this device. Finish quizzes to earn XP and unlock badges.
-                </p>
-              </div>
-              <span class="mono-tag" id="profile-runs-tag">0 quizzes finished</span>
-            </div>
-
-            <div class="badges-grid" id="home-badges-grid"></div>
-
-            <div class="profile-actions">
-              <button class="btn btn-primary" type="button" id="profile-start-btn">Start a Quiz</button>
-              <button class="btn btn-ghost" type="button" id="profile-practice-btn">Open Practice</button>
-            </div>
-          </div>
-        </section>
-
-        <!-- ACTIVE RANKED QUIZ -->
+        <!-- QUIZ SCREEN (SLIM TOP ROW · THIN PROGRESS BAR · QUESTION FIRST · SCROLLABLE CODE · A-D TILES) -->
         <section id="view-quiz" class="view">
-          <div class="quiz-hud">
-            <div class="hud-group">
-              <span class="round-tag" id="quiz-round-badge">ROUND 1 · EASY</span>
-              <span class="hud-chip" id="quiz-progress">Q 1 / 10</span>
-              <span class="hud-chip" id="quiz-topic">Pointers</span>
+          <div class="quiz-shell-blue">
+            <div class="quiz-slim-header">
+              <div class="quiz-slim-row">
+                <span class="round-tag" id="quiz-round-badge">Easy · Q1/10</span>
+                <span class="timer-readout" id="quiz-timer-text">30.0s</span>
+              </div>
+              <div class="quiz-bars-stack" aria-hidden="true">
+                <div class="quiz-tick-bar" id="quiz-tick-bar"></div>
+                <div class="timer-track">
+                  <div class="timer-fill" id="quiz-timer-fill"></div>
+                </div>
+              </div>
             </div>
-            <div class="hud-group">
-              <span class="hud-chip accent" id="quiz-score">0 pts</span>
-              <span class="hud-chip" id="quiz-streak">Streak 0</span>
-              <span class="timer-readout" id="quiz-timer-text">30.0s</span>
+
+            <div class="quiz-workspace">
+              <h2 class="question-prompt" id="quiz-prompt">Loading question…</h2>
+              <pre class="code-block quiz-code-block hidden" id="quiz-code-wrap"><code id="quiz-code"></code></pre>
+              <div class="options-grid" id="quiz-options"></div>
+              <div class="feedback-toast hidden" id="quiz-feedback" aria-live="polite"></div>
             </div>
-          </div>
-
-          <div class="timer-track" aria-hidden="true">
-            <div class="timer-fill" id="quiz-timer-fill"></div>
-          </div>
-
-          <div class="question-card">
-            <h2 class="question-prompt" id="quiz-prompt">Loading question...</h2>
-            <pre class="code-block hidden" id="quiz-code-wrap"><code id="quiz-code"></code></pre>
-
-            <div class="options-grid" id="quiz-options"></div>
-
-            <div class="feedback-toast hidden" id="quiz-feedback" aria-live="polite"></div>
           </div>
         </section>
 
@@ -402,7 +361,7 @@
           </div>
         </section>
 
-        <!-- FINAL RESULTS & TOPIC WEAK-SPOT BREAKDOWN -->
+        <!-- RESULTS & TOPIC WEAK-SPOT BREAKDOWN -->
         <section id="view-results" class="view">
           <div class="results-hero">
             <div class="results-head">
@@ -410,11 +369,6 @@
                 <span class="round-tag">QUIZ COMPLETE</span>
                 <h2 id="results-headline">Quiz finished</h2>
                 <p class="muted" id="results-sub"></p>
-              </div>
-              <div class="results-actions">
-                <button class="btn btn-primary" type="button" id="play-again-btn">Play again</button>
-                <button class="btn btn-ghost" type="button" id="results-practice-btn">Open Practice</button>
-                <button class="btn btn-ghost" type="button" id="results-leaderboard-btn">Leaderboard</button>
               </div>
             </div>
 
@@ -435,19 +389,21 @@
                 <span>Rank</span>
                 <strong id="res-rank">#—</strong>
               </div>
-              <div class="metric-box">
-                <span>XP earned</span>
-                <strong id="res-xp">+0 XP</strong>
-              </div>
             </div>
 
             <div class="round-split" id="res-round-split"></div>
             <div class="new-badges-banner hidden" id="res-new-badges"></div>
+
+            <div class="results-actions">
+              <button class="btn btn-primary" type="button" id="play-again-btn">Play again</button>
+              <button class="btn btn-ghost" type="button" id="results-practice-btn">Open Practice</button>
+              <button class="btn btn-ghost" type="button" id="results-leaderboard-btn">Leaderboard</button>
+            </div>
           </div>
 
           <div class="panel-card">
             <div class="panel-head">
-              <h3>Topic weak-spot breakdown</h3>
+              <h3>Topic Weak Spots</h3>
               <span class="muted">Weakest topics first</span>
             </div>
             <div id="topic-breakdown-list" class="breakdown-list"></div>
@@ -455,16 +411,16 @@
 
           <div class="panel-card">
             <div class="panel-head">
-              <h3>Round 3 (Hard) explanations</h3>
+              <h3>Round 3 Explanations</h3>
             </div>
             <div id="final-round-review-list" class="review-list"></div>
           </div>
         </section>
 
-        <!-- UNTIMED PRACTICE & BOSS MODE -->
+        <!-- UNTIMED PRACTICE -->
         <section id="view-practice" class="view">
           <div id="practice-locked-card" class="panel-card hidden">
-            <div class="eyebrow">Locked</div>
+            <span class="topic-eyebrow">Locked</span>
             <h2>Untimed Practice is locked</h2>
             <p class="muted" id="practice-locked-msg">
               Finish 1 full quiz first to unlock all 90 Untimed Practice questions (and 3 quizzes to unlock the 15-question Boss Set).
@@ -475,11 +431,34 @@
           </div>
 
           <div id="practice-unlocked-wrap">
+            <div class="little-cards-grid practice-deck-grid" id="practice-deck-cards">
+              <button class="little-card card-blue practice-deck-btn" type="button" data-pdiff="easy">
+                <div class="lc-top"><span class="lc-pill">Beginner</span><span class="lc-count">30 Q</span></div>
+                <h3>Easy Deck</h3>
+                <p>Variables, loops, conditions, arrays.</p>
+              </button>
+              <button class="little-card card-amber practice-deck-btn" type="button" data-pdiff="medium">
+                <div class="lc-top"><span class="lc-pill">Intermediate</span><span class="lc-count">30 Q</span></div>
+                <h3>Medium Deck</h3>
+                <p>Pointers, bitwise, structs, memory.</p>
+              </button>
+              <button class="little-card card-red practice-deck-btn" type="button" data-pdiff="hard">
+                <div class="lc-top"><span class="lc-pill">Advanced</span><span class="lc-count">30 Q</span></div>
+                <h3>Hard Deck</h3>
+                <p>Macros, precedence, tricky undefined behaviour.</p>
+              </button>
+              <button class="little-card card-dark-red practice-deck-btn" type="button" data-pdiff="boss" id="practice-boss-deck-btn">
+                <div class="lc-top"><span class="lc-pill" id="practice-boss-deck-pill">3 Quizzes</span><span class="lc-count">15 Q</span></div>
+                <h3>Boss Set</h3>
+                <p>Curated tough C output puzzles.</p>
+              </button>
+            </div>
+
             <div class="panel-card practice-toolbar">
               <div>
-                <h2>Untimed practice &amp; Boss set</h2>
+                <h2>Practice Mode</h2>
                 <p class="muted" id="practice-subtitle">
-                  Separate question bank · Instant explanations · +10 XP per correct (+25 XP Boss)
+                  Untimed · Instant explanations · +10 XP per correct (+25 XP Boss)
                 </p>
               </div>
               <div class="practice-filters">
@@ -497,7 +476,7 @@
               </div>
             </div>
 
-            <div class="question-card" id="practice-card">
+            <div class="question-card quiz-shell-blue" id="practice-card">
               <div class="quiz-hud">
                 <div class="hud-group">
                   <span class="round-tag" id="practice-diff-badge">EASY</span>
@@ -509,7 +488,7 @@
                 </div>
               </div>
 
-              <h2 class="question-prompt" id="practice-prompt">Loading practice questions...</h2>
+              <h2 class="question-prompt" id="practice-prompt">Loading practice questions…</h2>
               <pre class="code-block hidden" id="practice-code-wrap"><code id="practice-code"></code></pre>
               <div class="options-grid" id="practice-options"></div>
 
@@ -518,6 +497,34 @@
                 <p id="practice-exp-body"></p>
                 <button class="btn btn-primary" type="button" id="practice-next-btn">Next question →</button>
               </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- PROFILE, XP, SOUND & BADGES PAGE -->
+        <section id="view-profile" class="view" aria-labelledby="profile-heading">
+          <div class="panel-card" id="profile-panel">
+            <div class="panel-head">
+              <div>
+                <h2 id="profile-heading">Profile &amp; Badges</h2>
+                <p class="muted" id="profile-summary-line">
+                  Saved automatically on this device. Finish quizzes to earn XP and unlock badges.
+                </p>
+              </div>
+              <div class="profile-head-tools">
+                <span class="xp-pill" id="topbar-xp" title="Total XP earned">0 XP</span>
+                <span class="mono-tag" id="profile-runs-tag">0 quizzes finished</span>
+                <button class="btn btn-ghost btn-sm" id="sound-toggle-btn" type="button" aria-pressed="false">
+                  Sound: On
+                </button>
+              </div>
+            </div>
+
+            <div class="badges-grid" id="home-badges-grid"></div>
+
+            <div class="profile-actions">
+              <button class="btn btn-primary" type="button" id="profile-start-btn">Start a Quiz</button>
+              <button class="btn btn-ghost" type="button" id="profile-practice-btn">Open Practice</button>
             </div>
           </div>
         </section>
@@ -561,7 +568,7 @@
                 </thead>
                 <tbody id="leaderboard-body">
                   <tr>
-                    <td colspan="7" class="muted">Loading leaderboard...</td>
+                    <td colspan="7" class="muted">Loading leaderboard…</td>
                   </tr>
                 </tbody>
               </table>
@@ -571,6 +578,8 @@
       </main>
     </div>
 
+    <script src="/vendor/gsap.min.js"></script>
+    <script src="/vendor/ScrollTrigger.min.js"></script>
     <script src="/app.js" type="module"></script>
   </body>
 </html>
