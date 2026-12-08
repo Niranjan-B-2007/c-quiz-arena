@@ -1,5 +1,12 @@
 const state = {
   activeView: "home",
+  pendingPlayerName: "",
+  gate: {
+    gateId: null,
+    prompt: "",
+    options: [],
+    locked: false,
+  },
   ranked: {
     sessionId: null,
     playerName: "",
@@ -27,8 +34,8 @@ const ROUND_LABELS = {
 };
 
 const NEXT_ROUND_CTA = {
-  easy: "Start Round 2 (Medium · 15s/q)",
-  medium: "Start Round 3 (Hard · 10s/q)",
+  easy: "Start Round 2 (15s/q)",
+  medium: "Start Round 3 (10s/q)",
 };
 
 const C_KEYWORDS = new Set([
@@ -56,9 +63,6 @@ function formatMs(ms) {
   return `${mins}m ${rem}s`;
 }
 
-/**
- * Safely renders syntax-highlighted C code into a <code> element using DOM nodes only.
- */
 function renderHighlightedCCode(codeEl, source) {
   codeEl.textContent = "";
   const tokenRegex =
@@ -105,7 +109,8 @@ function showView(name) {
   });
   document.querySelectorAll(".nav-btn").forEach((btn) => {
     const target = btn.getAttribute("data-nav");
-    const isHomeFamily = name === "home" || name === "quiz" || name === "round-review" || name === "results";
+    const isHomeFamily =
+      name === "home" || name === "gate" || name === "quiz" || name === "round-review" || name === "results";
     btn.classList.toggle("active", target === (isHomeFamily ? "home" : name));
   });
 }
@@ -117,7 +122,9 @@ async function apiJson(url, options = {}) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.error || `Request failed (${res.status})`);
+    const err = new Error(data.error || `Request failed (${res.status})`);
+    err.payload = data;
+    throw err;
   }
   return data;
 }
@@ -131,14 +138,38 @@ async function loadLeaderboard() {
     const fast = data.highlights?.fastestRun;
 
     $("highlight-top-score").textContent = top ? `${top.score} pts` : "—";
-    $("highlight-top-player").textContent = top ? `by ${top.playerName}` : "No runs yet";
+    $("highlight-top-player").textContent = top ? top.playerName : "No runs recorded";
     $("highlight-best-time").textContent = fast ? formatMs(fast.totalTimeMs) : "—";
-    $("highlight-best-player").textContent = fast ? `${fast.playerName} (${fast.score} pts)` : "No runs yet";
+    $("highlight-best-player").textContent = fast ? `${fast.playerName} (${fast.score} pts)` : "No runs recorded";
 
     $("lb-top-score").textContent = top ? `${top.score} pts` : "—";
     $("lb-top-player").textContent = top ? top.playerName : "—";
     $("lb-best-time").textContent = fast ? formatMs(fast.totalTimeMs) : "—";
     $("lb-best-player").textContent = fast ? `${fast.playerName} (${fast.score} pts)` : "—";
+
+    const mini = $("home-mini-board");
+    mini.textContent = "";
+    if (!data.entries || data.entries.length === 0) {
+      const li = document.createElement("li");
+      li.className = "mini-empty";
+      li.textContent = "No completed runs yet.";
+      mini.appendChild(li);
+    } else {
+      for (const row of data.entries.slice(0, 5)) {
+        const li = document.createElement("li");
+        const left = document.createElement("span");
+        const rankSpan = document.createElement("span");
+        rankSpan.className = "mini-rank";
+        rankSpan.textContent = `#${row.rank}`;
+        left.append(rankSpan, document.createTextNode(row.playerName));
+
+        const right = document.createElement("span");
+        right.className = "mini-score";
+        right.textContent = `${row.score} pts · ${formatMs(row.totalTimeMs)}`;
+        li.append(left, right);
+        mini.appendChild(li);
+      }
+    }
 
     const tbody = $("leaderboard-body");
     tbody.textContent = "";
@@ -148,7 +179,7 @@ async function loadLeaderboard() {
       const td = document.createElement("td");
       td.colSpan = 7;
       td.className = "muted";
-      td.textContent = "No ranked completions yet. Be the first on the board!";
+      td.textContent = "No ranked completions yet. Finish a run to claim #1.";
       tr.appendChild(td);
       tbody.appendChild(tr);
       return;
@@ -175,6 +206,89 @@ async function loadLeaderboard() {
     }
   } catch (err) {
     console.error("Failed to load leaderboard:", err);
+  }
+}
+
+/* ---------------- ARENA ENTRY GATE ---------------- */
+
+async function openGateChallenge(playerName) {
+  state.pendingPlayerName = playerName;
+  $("gate-player-tag").textContent = `Handle: ${playerName}`;
+  $("gate-feedback").classList.add("hidden");
+  showView("gate");
+  await loadFreshGateQuestion();
+}
+
+async function loadFreshGateQuestion() {
+  state.gate.locked = true;
+  $("gate-prompt").textContent = "Loading entry question...";
+  const optsEl = $("gate-options");
+  optsEl.textContent = "";
+
+  const data = await apiJson("/api/ranked/gate");
+  state.gate.gateId = data.gateId;
+  state.gate.prompt = data.prompt;
+  state.gate.options = data.options;
+  state.gate.locked = false;
+
+  $("gate-prompt").textContent = data.prompt;
+  data.options.forEach((optText, idx) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "option-btn";
+
+    const keySpan = document.createElement("span");
+    keySpan.className = "option-key";
+    keySpan.textContent = String(idx + 1);
+
+    const textSpan = document.createElement("span");
+    textSpan.textContent = optText;
+
+    btn.append(keySpan, textSpan);
+    btn.addEventListener("click", () => submitGateAnswer(idx));
+    optsEl.appendChild(btn);
+  });
+}
+
+async function submitGateAnswer(selectedIndex) {
+  if (state.gate.locked || !state.gate.gateId) return;
+  state.gate.locked = true;
+
+  const buttons = Array.from($("gate-options").querySelectorAll("button"));
+  buttons.forEach((b) => (b.disabled = true));
+  const feedbackEl = $("gate-feedback");
+  feedbackEl.classList.add("hidden");
+
+  try {
+    const data = await apiJson("/api/ranked/start", {
+      method: "POST",
+      body: JSON.stringify({
+        playerName: state.pendingPlayerName,
+        gateId: state.gate.gateId,
+        gateAnswerIndex: selectedIndex,
+      }),
+    });
+
+    if (buttons[selectedIndex]) buttons[selectedIndex].classList.add("correct");
+    state.ranked.sessionId = data.sessionId;
+    state.ranked.playerName = data.playerName;
+    state.ranked.score = 0;
+    state.ranked.streak = 0;
+    localStorage.setItem("c_quiz_handle", data.playerName);
+    renderRankedQuestion(data.question);
+  } catch (err) {
+    if (buttons[selectedIndex]) buttons[selectedIndex].classList.add("wrong");
+    const hint = err.payload?.hint ? ` Hint: ${err.payload.hint}` : "";
+    feedbackEl.textContent = `${err.message}${hint}`;
+    feedbackEl.classList.remove("hidden");
+
+    setTimeout(() => {
+      if (state.activeView === "gate") {
+        void loadFreshGateQuestion().catch((e) => {
+          feedbackEl.textContent = e.message;
+        });
+      }
+    }, 900);
   }
 }
 
@@ -228,7 +342,7 @@ function renderRankedQuestion(q) {
 
   const badge = $("quiz-round-badge");
   badge.textContent = ROUND_LABELS[q.round] || q.round.toUpperCase();
-  badge.className = `difficulty-badge ${q.round}`;
+  badge.className = `round-tag ${q.round}`;
 
   $("quiz-progress").textContent = `Q ${q.roundIndex + 1} / 10 (${q.index + 1}/30)`;
   $("quiz-topic").textContent = q.topic;
@@ -306,13 +420,13 @@ async function submitRankedAnswer(selectedIndex, timedOut) {
       if (res.streakBonus > 0) bonusParts.push(`+${res.streakBonus} streak`);
       const bonusStr = bonusParts.length > 0 ? ` (${bonusParts.join(", ")})` : "";
       toast.classList.add("ok");
-      toast.textContent = `Correct! +${res.pointsEarned} pts${bonusStr}`;
+      toast.textContent = `Correct · +${res.pointsEarned} pts${bonusStr}`;
     } else {
       if (selectedIndex !== null && buttons[selectedIndex]) {
         buttons[selectedIndex].classList.add("wrong");
       }
       toast.classList.add("bad");
-      toast.textContent = res.timedOut ? "Time expired! 0 pts · Streak reset" : "Incorrect · 0 pts · Streak reset";
+      toast.textContent = res.timedOut ? "Time expired · 0 pts · Streak reset" : "Incorrect · 0 pts · Streak reset";
     }
 
     setTimeout(() => {
@@ -324,12 +438,12 @@ async function submitRankedAnswer(selectedIndex, timedOut) {
       } else if (res.nextQuestion) {
         renderRankedQuestion(res.nextQuestion);
       }
-    }, 550);
+    }, 520);
   } catch (err) {
     const toast = $("quiz-feedback");
     toast.classList.remove("hidden", "ok");
     toast.classList.add("bad");
-    toast.textContent = `Error submitting answer: ${err.message}`;
+    toast.textContent = `Could not submit answer: ${err.message}`;
   }
 }
 
@@ -348,13 +462,13 @@ function buildReviewItems(container, items) {
     left.appendChild(qTitle);
 
     const statusBadge = document.createElement("span");
-    statusBadge.className = `hud-chip ${item.isCorrect ? "score-chip" : ""}`;
+    statusBadge.className = `hud-chip ${item.isCorrect ? "accent" : ""}`;
     if (item.isCorrect) {
-      statusBadge.textContent = `Correct · +${item.pointsEarned} pts (${(item.timeMs / 1000).toFixed(1)}s)`;
+      statusBadge.textContent = `Correct · +${item.pointsEarned} pts · ${(item.timeMs / 1000).toFixed(1)}s`;
     } else if (item.timedOut) {
-      statusBadge.textContent = "Timed Out · 0 pts";
+      statusBadge.textContent = "Timed out · 0 pts";
     } else {
-      statusBadge.textContent = `Wrong · 0 pts (${(item.timeMs / 1000).toFixed(1)}s)`;
+      statusBadge.textContent = `Wrong · 0 pts · ${(item.timeMs / 1000).toFixed(1)}s`;
     }
 
     head.append(left, statusBadge);
@@ -380,13 +494,13 @@ function buildReviewItems(container, items) {
     const yourLine = document.createElement("div");
     yourLine.textContent =
       item.selectedIndex === null
-        ? "Your answer: (No answer — timed out)"
+        ? "Your answer: (Timed out)"
         : `Your answer: [${item.selectedIndex + 1}] ${item.options[item.selectedIndex]}`;
-    yourLine.style.color = item.isCorrect ? "var(--easy)" : "var(--hard)";
+    yourLine.style.color = item.isCorrect ? "var(--ok)" : "var(--err)";
 
     const correctLine = document.createElement("div");
     correctLine.textContent = `Correct answer: [${item.correctIndex + 1}] ${item.options[item.correctIndex]}`;
-    correctLine.style.color = "var(--easy)";
+    correctLine.style.color = "var(--ok)";
 
     ansWrap.append(yourLine, correctLine);
     card.appendChild(ansWrap);
@@ -394,7 +508,7 @@ function buildReviewItems(container, items) {
     const why = document.createElement("div");
     why.className = "why-box";
     const whyLabel = document.createElement("strong");
-    whyLabel.textContent = "Why? ";
+    whyLabel.textContent = "Why: ";
     why.append(whyLabel, document.createTextNode(item.explanation));
     card.appendChild(why);
 
@@ -408,10 +522,10 @@ function renderRoundReview(completedRound, reviewItems) {
 
   const badge = $("review-round-badge");
   badge.textContent = `ROUND ${roundNum} COMPLETE`;
-  badge.className = `difficulty-badge ${completedRound}`;
+  badge.className = `round-tag ${completedRound}`;
 
-  $("review-title").textContent = `Round ${roundNum} (${completedRound.toUpperCase()}) — "Why?" Review`;
-  $("review-subtitle").textContent = `You answered ${correctInRound} / ${reviewItems.length} correctly. Total score: ${state.ranked.score} pts.`;
+  $("review-title").textContent = `Round ${roundNum} (${completedRound}) explanations`;
+  $("review-subtitle").textContent = `${correctInRound} of ${reviewItems.length} correct · Current score: ${state.ranked.score} pts`;
 
   const ctaLabel = NEXT_ROUND_CTA[completedRound] || "Continue";
   $("next-round-btn").textContent = ctaLabel;
@@ -434,7 +548,7 @@ async function advanceToNextRound() {
     });
     renderRankedQuestion(res.question);
   } catch (err) {
-    alert(`Could not start next round: ${err.message}`);
+    $("review-subtitle").textContent = `Could not start next round: ${err.message}`;
   } finally {
     topBtn.disabled = false;
     botBtn.disabled = false;
@@ -442,8 +556,8 @@ async function advanceToNextRound() {
 }
 
 function renderFinalResults(summary, lastRoundReview) {
-  $("results-headline").textContent = `${summary.playerName} finished the Arena!`;
-  $("results-sub").textContent = `Recorded on the global leaderboard at rank #${summary.rank}.`;
+  $("results-headline").textContent = `${summary.playerName} completed all 3 rounds`;
+  $("results-sub").textContent = `Saved to global standings at rank #${summary.rank}.`;
 
   $("res-score").textContent = `${summary.score} pts`;
   $("res-accuracy").textContent = `${summary.rawCorrect} / ${summary.totalQuestions}`;
@@ -459,7 +573,7 @@ function renderFinalResults(summary, lastRoundReview) {
     { label: "Hard (10s)", val: `${summary.rounds.hard}/10`, cls: "hard" },
   ].forEach((r) => {
     const chip = document.createElement("span");
-    chip.className = `difficulty-badge ${r.cls}`;
+    chip.className = `round-tag ${r.cls}`;
     chip.textContent = `${r.label}: ${r.val}`;
     splitEl.appendChild(chip);
   });
@@ -511,7 +625,7 @@ async function loadPracticeSet() {
     topicSelect.textContent = "";
     const allOpt = document.createElement("option");
     allOpt.value = "all";
-    allOpt.textContent = "All Topics";
+    allOpt.textContent = "All topics";
     topicSelect.appendChild(allOpt);
     for (const t of data.topics) {
       const opt = document.createElement("option");
@@ -548,7 +662,7 @@ function renderPracticeQuestion() {
 
   const badge = $("practice-diff-badge");
   badge.textContent = q.difficulty.toUpperCase();
-  badge.className = `difficulty-badge ${q.difficulty}`;
+  badge.className = `round-tag ${q.difficulty}`;
 
   $("practice-topic-badge").textContent = q.topic;
   $("practice-counter").textContent = `${state.practice.index + 1} / ${list.length}`;
@@ -607,11 +721,15 @@ async function submitPracticeAnswer(selectedIndex) {
 
     const expBox = $("practice-explanation");
     expBox.classList.remove("hidden");
-    $("practice-exp-title").textContent = res.isCorrect ? "Correct — Why?" : "Incorrect — Why?";
-    $("practice-exp-title").style.color = res.isCorrect ? "var(--easy)" : "var(--hard)";
+    $("practice-exp-title").textContent = res.isCorrect ? "Correct — Why" : "Incorrect — Why";
+    $("practice-exp-title").style.color = res.isCorrect ? "var(--ok)" : "var(--err)";
     $("practice-exp-body").textContent = res.explanation;
   } catch (err) {
-    alert(`Practice check error: ${err.message}`);
+    const expBox = $("practice-explanation");
+    expBox.classList.remove("hidden");
+    $("practice-exp-title").textContent = "Error";
+    $("practice-exp-title").style.color = "var(--err)";
+    $("practice-exp-body").textContent = err.message;
   }
 }
 
@@ -634,6 +752,7 @@ function setupEvents() {
   });
 
   $("nav-home").addEventListener("click", () => showView("home"));
+  $("gate-back-btn").addEventListener("click", () => showView("home"));
   $("go-practice-btn").addEventListener("click", () => {
     showView("practice");
     if (state.practice.questions.length === 0) loadPracticeSet();
@@ -654,24 +773,22 @@ function setupEvents() {
     const errEl = $("start-error");
     errEl.classList.add("hidden");
 
-    const name = $("player-name").value.trim();
+    const name = $("player-name").value.trim().replace(/\s+/g, " ");
+    if (name.length < 2 || name.length > 24) {
+      errEl.textContent = "Player handle must be between 2 and 24 characters.";
+      errEl.classList.remove("hidden");
+      $("player-name").focus();
+      return;
+    }
+
     const btn = $("start-ranked-btn");
     btn.disabled = true;
-
     try {
-      const data = await apiJson("/api/ranked/start", {
-        method: "POST",
-        body: JSON.stringify({ playerName: name }),
-      });
-      state.ranked.sessionId = data.sessionId;
-      state.ranked.playerName = data.playerName;
-      state.ranked.score = 0;
-      state.ranked.streak = 0;
-      localStorage.setItem("c_quiz_handle", data.playerName);
-      renderRankedQuestion(data.question);
+      await openGateChallenge(name);
     } catch (err) {
       errEl.textContent = err.message;
       errEl.classList.remove("hidden");
+      showView("home");
     } finally {
       btn.disabled = false;
     }
@@ -691,7 +808,10 @@ function setupEvents() {
 
     if (e.key >= "1" && e.key <= "4") {
       const idx = Number(e.key) - 1;
-      if (state.activeView === "quiz" && !state.ranked.locked) {
+      if (state.activeView === "gate" && !state.gate.locked) {
+        e.preventDefault();
+        submitGateAnswer(idx);
+      } else if (state.activeView === "quiz" && !state.ranked.locked) {
         e.preventDefault();
         submitRankedAnswer(idx, false);
       } else if (state.activeView === "practice" && !state.practice.locked) {
@@ -712,18 +832,19 @@ async function refreshPortableStatus() {
     if (!bar) return;
     if (health.portable) {
       bar.classList.remove("hidden");
-      const lan = Array.isArray(health.lanUrls) && health.lanUrls.length > 0
-        ? `LAN: ${health.lanUrls[0]}`
-        : `Local: http://localhost:${health.port}`;
+      const lan =
+        Array.isArray(health.lanUrls) && health.lanUrls.length > 0
+          ? `LAN: ${health.lanUrls[0]}`
+          : `Local: http://localhost:${health.port}`;
       $("portable-lan-info").textContent = `USB Portable · ${lan}`;
       const syncStatus = health.sync?.status || "unconfigured";
       $("portable-sync-info").textContent =
         syncStatus === "synced"
           ? "Cloud Sync: Connected (10s)"
           : syncStatus === "offline"
-            ? "Cloud Sync: Offline (will retry)"
+            ? "Cloud Sync: Offline (retrying)"
             : syncStatus === "pending"
-              ? "Cloud Sync: Connecting..."
+              ? "Cloud Sync: Connecting"
               : "Cloud Sync: Local-only";
     }
   } catch {

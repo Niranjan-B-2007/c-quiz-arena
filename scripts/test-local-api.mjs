@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { GATE_QUESTIONS } from "../src/gate.mjs";
 
 const BASE = process.env.BASE_URL || "http://127.0.0.1:8787";
 const rootDir = path.resolve(import.meta.dirname, "..");
@@ -9,6 +10,7 @@ const rankedData = JSON.parse(
   fs.readFileSync(path.join(rootDir, "data", "ranked-questions.json"), "utf8")
 );
 const answerLookup = new Map(rankedData.map((q) => [q.prompt + "||" + (q.codeSnippet ?? ""), q.correctIndex]));
+const gateLookup = new Map(GATE_QUESTIONS.map((q) => [q.prompt, q.correctIndex]));
 
 async function api(pathname, options = {}) {
   const res = await fetch(`${BASE}${pathname}`, {
@@ -25,9 +27,38 @@ async function run() {
   assert.equal(health.data.ok, true);
   console.log("Health check passed:", health.data.questions);
 
-  const start = await api("/api/ranked/start", {
+  const blocked = await api("/api/ranked/start", {
     method: "POST",
     body: JSON.stringify({ playerName: "e2e_tester" }),
+  });
+  assert.equal(blocked.status, 403);
+
+  const g1 = await api("/api/ranked/gate");
+  assert.equal(g1.status, 200);
+  const g1Correct = gateLookup.get(g1.data.prompt);
+  assert.notEqual(g1Correct, undefined);
+
+  const wrongGate = await api("/api/ranked/start", {
+    method: "POST",
+    body: JSON.stringify({
+      playerName: "e2e_tester",
+      gateId: g1.data.gateId,
+      gateAnswerIndex: (g1Correct + 1) % 4,
+    }),
+  });
+  assert.equal(wrongGate.status, 403);
+
+  const g2 = await api("/api/ranked/gate");
+  assert.equal(g2.status, 200);
+  const g2Correct = gateLookup.get(g2.data.prompt);
+
+  const start = await api("/api/ranked/start", {
+    method: "POST",
+    body: JSON.stringify({
+      playerName: "e2e_tester",
+      gateId: g2.data.gateId,
+      gateAnswerIndex: g2Correct,
+    }),
   });
   assert.equal(start.status, 200);
   assert.equal(start.data.totalQuestions, 30);

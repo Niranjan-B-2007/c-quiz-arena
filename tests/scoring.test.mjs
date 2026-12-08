@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { checkGateAnswer, GATE_QUESTIONS, getPublicGateQuestion } from "../src/gate.mjs";
 import { computeTopicBreakdown, evaluateRankedAnswer, NETWORK_GRACE_MS, TIME_LIMITS_MS } from "../src/scoring.mjs";
 
 test("evaluateRankedAnswer awards base + speed + streak bonuses accurately", () => {
@@ -74,4 +75,20 @@ test("computeTopicBreakdown sorts weakest accuracy topics first", () => {
       ["Loops", 100],
     ]
   );
+});
+
+test("Arena Gate questions hide correctIndex and validate accurately", () => {
+  assert.ok(GATE_QUESTIONS.length >= 8);
+  const pub = getPublicGateQuestion(0);
+  assert.ok(pub);
+  assert.equal("correctIndex" in pub, false);
+  assert.equal(pub.options.length, 4);
+
+  const ok = checkGateAnswer(0, GATE_QUESTIONS[0].correctIndex);
+  assert.equal(ok.valid, true);
+  assert.equal(ok.hint, null);
+
+  const bad = checkGateAnswer(0, (GATE_QUESTIONS[0].correctIndex + 1) % 4);
+  assert.equal(bad.valid, false);
+  assert.ok(bad.hint && bad.hint.length > 5);
 });

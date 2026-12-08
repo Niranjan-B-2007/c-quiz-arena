@@ -6,6 +6,12 @@ import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import {
+  checkGateAnswer,
+  GATE_TTL_MS,
+  getPublicGateQuestion,
+  pickRandomGateIndex,
+} from "./gate.mjs";
+import {
   computeTopicBreakdown,
   evaluateRankedAnswer,
   QUESTIONS_PER_ROUND,
@@ -102,6 +108,14 @@ db.exec(`
   );
 
   CREATE INDEX IF NOT EXISTS idx_leaderboard_rank ON leaderboard(score DESC, total_time_ms ASC);
+
+  CREATE TABLE IF NOT EXISTS gate_challenges (
+    id TEXT PRIMARY KEY,
+    question_index INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_gate_expires ON gate_challenges(expires_at);
 `);
 
 // Ensure 'synced' column exists if DB was initialized from base schema
@@ -378,6 +392,31 @@ async function handleApi(req, res, url) {
     });
   }
 
+  if (url.pathname === "/api/ranked/gate" && req.method === "GET") {
+    const now = Date.now();
+    const questionIndex = pickRandomGateIndex();
+    const q = getPublicGateQuestion(questionIndex);
+    if (!q) return sendError(res, "Gate question unavailable", 500);
+
+    const gateId = crypto.randomUUID();
+    const expiresAt = now + GATE_TTL_MS;
+    runTx(() => {
+      db.prepare("DELETE FROM gate_challenges WHERE expires_at < ?").run(now);
+      db.prepare("INSERT INTO gate_challenges (id, question_index, expires_at) VALUES (?, ?, ?)").run(
+        gateId,
+        questionIndex,
+        expiresAt
+      );
+    });
+
+    return sendJson(res, {
+      gateId,
+      prompt: q.prompt,
+      options: q.options,
+      expiresAt,
+    });
+  }
+
   if (url.pathname === "/api/ranked/start" && req.method === "POST") {
     let body;
     try {
@@ -389,6 +428,53 @@ async function handleApi(req, res, url) {
     const playerName = sanitizePlayerName(body.playerName);
     if (!playerName) {
       return sendError(res, "Player name must be between 2 and 24 characters");
+    }
+
+    if (typeof body.gateId !== "string" || !body.gateId) {
+      return sendError(res, "Arena entry gate verification is required", 403);
+    }
+    if (
+      typeof body.gateAnswerIndex !== "number" ||
+      !Number.isInteger(body.gateAnswerIndex) ||
+      body.gateAnswerIndex < 0 ||
+      body.gateAnswerIndex > 3
+    ) {
+      return sendError(res, "Please select a valid gate answer (0..3)", 400);
+    }
+
+    const gateNow = Date.now();
+    const gateRow = db
+      .prepare("SELECT id, question_index, expires_at FROM gate_challenges WHERE id = ?")
+      .get(body.gateId);
+
+    if (!gateRow || gateRow.expires_at < gateNow) {
+      if (gateRow) {
+        runTx(() => {
+          db.prepare("DELETE FROM gate_challenges WHERE id = ?").run(gateRow.id);
+        });
+      }
+      return sendJson(
+        res,
+        { error: "Entry challenge expired. Try a fresh question.", code: "GATE_EXPIRED" },
+        403
+      );
+    }
+
+    runTx(() => {
+      db.prepare("DELETE FROM gate_challenges WHERE id = ?").run(gateRow.id);
+    });
+
+    const gateCheck = checkGateAnswer(gateRow.question_index, body.gateAnswerIndex);
+    if (!gateCheck.valid) {
+      return sendJson(
+        res,
+        {
+          error: "Not quite right — answer a fresh entry question to enter.",
+          hint: gateCheck.hint,
+          code: "GATE_WRONG",
+        },
+        403
+      );
     }
 
     const selectedIds = [];

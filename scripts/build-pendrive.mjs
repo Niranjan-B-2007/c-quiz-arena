@@ -16,6 +16,7 @@ if (process.platform !== "win32" || process.arch !== "x64") {
 const practiceSeedPath = path.join(rootDir, "data", "practice-seed.sql");
 const rankedSeedPath = path.join(rootDir, "data", "ranked-seed.sql");
 const migrationPath = path.join(rootDir, "migrations", "0001_init.sql");
+const gateMigrationPath = path.join(rootDir, "migrations", "0002_gate.sql");
 
 if (!fs.existsSync(practiceSeedPath) || !fs.existsSync(rankedSeedPath)) {
   console.error("Missing seed SQL files. Run `npm run verify:questions` first.");
@@ -35,6 +36,7 @@ fs.copyFileSync(process.execPath, nodeDest);
 fs.cpSync(path.join(rootDir, "public"), publicOutDir, { recursive: true });
 fs.copyFileSync(path.join(rootDir, "portable", "server.mjs"), path.join(outDir, "server.mjs"));
 fs.copyFileSync(path.join(rootDir, "src", "scoring.mjs"), path.join(outDir, "scoring.mjs"));
+fs.copyFileSync(path.join(rootDir, "src", "gate.mjs"), path.join(outDir, "gate.mjs"));
 fs.copyFileSync(path.join(rootDir, "portable", "START.bat"), path.join(outDir, "START.bat"));
 fs.copyFileSync(path.join(rootDir, "portable", "STOP.bat"), path.join(outDir, "STOP.bat"));
 fs.copyFileSync(path.join(rootDir, "portable", "README.md"), path.join(outDir, "README.md"));
@@ -45,6 +47,7 @@ const db = new DatabaseSync(dbPath);
 db.exec("PRAGMA journal_mode = DELETE;");
 db.exec("PRAGMA synchronous = FULL;");
 db.exec(fs.readFileSync(migrationPath, "utf8"));
+db.exec(fs.readFileSync(gateMigrationPath, "utf8"));
 db.exec("ALTER TABLE leaderboard ADD COLUMN synced INTEGER NOT NULL DEFAULT 0;");
 db.exec(fs.readFileSync(practiceSeedPath, "utf8"));
 db.exec(fs.readFileSync(rankedSeedPath, "utf8"));

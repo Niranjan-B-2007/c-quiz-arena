@@ -1,4 +1,10 @@
 import {
+  checkGateAnswer,
+  GATE_TTL_MS,
+  getPublicGateQuestion,
+  pickRandomGateIndex,
+} from "./gate.mjs";
+import {
   computeTopicBreakdown,
   Difficulty,
   evaluateRankedAnswer,
@@ -115,8 +121,32 @@ async function handleHealth(env: Env): Promise<Response> {
   });
 }
 
+async function handleRankedGate(env: Env): Promise<Response> {
+  const now = Date.now();
+  await env.DB.prepare("DELETE FROM gate_challenges WHERE expires_at < ?").bind(now).run();
+
+  const questionIndex = pickRandomGateIndex();
+  const q = getPublicGateQuestion(questionIndex);
+  if (!q) return errorResponse("Gate question unavailable", 500);
+
+  const gateId = crypto.randomUUID();
+  const expiresAt = now + GATE_TTL_MS;
+  await env.DB.prepare(
+    "INSERT INTO gate_challenges (id, question_index, expires_at) VALUES (?, ?, ?)"
+  )
+    .bind(gateId, questionIndex, expiresAt)
+    .run();
+
+  return jsonResponse({
+    gateId,
+    prompt: q.prompt,
+    options: q.options,
+    expiresAt,
+  });
+}
+
 async function handleRankedStart(request: Request, env: Env): Promise<Response> {
-  let body: { playerName?: unknown };
+  let body: { playerName?: unknown; gateId?: unknown; gateAnswerIndex?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -126,6 +156,50 @@ async function handleRankedStart(request: Request, env: Env): Promise<Response> 
   const playerName = sanitizePlayerName(body.playerName);
   if (!playerName) {
     return errorResponse("Player name must be between 2 and 24 characters");
+  }
+
+  if (typeof body.gateId !== "string" || !body.gateId) {
+    return errorResponse("Arena entry gate verification is required", 403);
+  }
+  if (
+    typeof body.gateAnswerIndex !== "number" ||
+    !Number.isInteger(body.gateAnswerIndex) ||
+    body.gateAnswerIndex < 0 ||
+    body.gateAnswerIndex > 3
+  ) {
+    return errorResponse("Please select a valid gate answer (0..3)", 400);
+  }
+
+  const gateNow = Date.now();
+  const gateRow = await env.DB.prepare(
+    "SELECT id, question_index, expires_at FROM gate_challenges WHERE id = ?"
+  )
+    .bind(body.gateId)
+    .first<{ id: string; question_index: number; expires_at: number }>();
+
+  if (!gateRow || gateRow.expires_at < gateNow) {
+    if (gateRow) {
+      await env.DB.prepare("DELETE FROM gate_challenges WHERE id = ?").bind(gateRow.id).run();
+    }
+    return jsonResponse(
+      { error: "Entry challenge expired. Try a fresh question.", code: "GATE_EXPIRED" },
+      403
+    );
+  }
+
+  // Consume one-time challenge before checking so failed guesses cannot brute-force the same token
+  await env.DB.prepare("DELETE FROM gate_challenges WHERE id = ?").bind(gateRow.id).run();
+
+  const gateCheck = checkGateAnswer(gateRow.question_index, body.gateAnswerIndex);
+  if (!gateCheck.valid) {
+    return jsonResponse(
+      {
+        error: "Not quite right — answer a fresh entry question to enter.",
+        hint: gateCheck.hint,
+        code: "GATE_WRONG",
+      },
+      403
+    );
   }
 
   const selectedIds: number[] = [];
@@ -757,6 +831,9 @@ export default {
     if (url.pathname.startsWith("/api/")) {
       if (url.pathname === "/api/health" && request.method === "GET") {
         return handleHealth(env);
+      }
+      if (url.pathname === "/api/ranked/gate" && request.method === "GET") {
+        return handleRankedGate(env);
       }
       if (url.pathname === "/api/ranked/start" && request.method === "POST") {
         return handleRankedStart(request, env);

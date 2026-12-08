@@ -3,6 +3,7 @@ import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { GATE_QUESTIONS } from "../src/gate.mjs";
 
 const rootDir = path.resolve(import.meta.dirname, "..");
 const pendriveDir = path.join(rootDir, "pendrive-release");
@@ -14,6 +15,7 @@ const rankedPath = path.join(rootDir, "data", "ranked-questions.json");
 
 const rankedData = JSON.parse(fs.readFileSync(rankedPath, "utf8"));
 const answerLookup = new Map(rankedData.map((q) => [q.prompt + "||" + (q.codeSnippet ?? ""), q.correctIndex]));
+const gateLookup = new Map(GATE_QUESTIONS.map((q) => [q.prompt, q.correctIndex]));
 
 async function waitForHealth(baseUrl, timeoutMs = 15000) {
   const start = Date.now();
@@ -37,9 +39,24 @@ async function api(baseUrl, pathname, options = {}) {
 }
 
 async function playFullRankedRun(baseUrl, playerName) {
-  const start = await api(baseUrl, "/api/ranked/start", {
+  const blocked = await api(baseUrl, "/api/ranked/start", {
     method: "POST",
     body: JSON.stringify({ playerName }),
+  });
+  assert.equal(blocked.status, 403, "Expected gate block when gateId omitted");
+
+  const gateRes = await api(baseUrl, "/api/ranked/gate");
+  assert.equal(gateRes.status, 200);
+  const gateAnswerIndex = gateLookup.get(gateRes.data.prompt);
+  assert.notEqual(gateAnswerIndex, undefined, `Missing gate answer for ${gateRes.data.prompt}`);
+
+  const start = await api(baseUrl, "/api/ranked/start", {
+    method: "POST",
+    body: JSON.stringify({
+      playerName,
+      gateId: gateRes.data.gateId,
+      gateAnswerIndex,
+    }),
   });
   assert.equal(start.status, 200, `Start failed on ${baseUrl}: ${JSON.stringify(start.data)}`);
   const sessionId = start.data.sessionId;
