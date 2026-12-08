@@ -1,0 +1,23 @@
+{
+  "name": "c-quiz-arena",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:migrate:local": "wrangler d1 migrations apply c-quiz-arena-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply c-quiz-arena-db --remote",
+    "db:seed:practice:local": "wrangler d1 execute c-quiz-arena-db --local --file=./data/practice-seed.sql",
+    "db:seed:ranked:local": "wrangler d1 execute c-quiz-arena-db --local --file=./data/ranked-seed.sql",
+    "db:seed:practice:remote": "wrangler d1 execute c-quiz-arena-db --remote --file=./data/practice-seed.sql",
+    "db:seed:ranked:remote": "wrangler d1 execute c-quiz-arena-db --remote --file=./data/ranked-seed.sql",
+    "verify:questions": "node scripts/verify-and-build-seeds.mjs",
+    "test": "node --test tests/scoring.test.mjs"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261203.1",
+    "typescript": "^5.7.0",
+    "wrangler": "^4.0.0"
+  }
+}

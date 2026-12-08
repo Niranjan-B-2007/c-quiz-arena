@@ -1,0 +1,22 @@
+# Dependencies & build output
+node_modules/
+dist/
+
+# Wrangler & Cloudflare local state / secrets
+.wrangler/
+.dev.vars
+.dev.vars.*
+.env
+.env.*
+wrangler.local.toml
+
+# Ranked questions & generated ranked SQL must NEVER be committed to public repo
+data/ranked-questions.json
+data/ranked-seed.sql
+
+# OS / temp artifacts
+.DS_Store
+Thumbs.db
+*.tmp
+*.exe
+*.out

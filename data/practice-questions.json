@@ -1,0 +1,383 @@
+[
+  {
+    "slug": "p-easy-01",
+    "difficulty": "easy",
+    "topic": "Basics & Types",
+    "prompt": "What is the output of this C program?",
+    "codeSnippet": "#include <stdio.h>\n\nint main(void) {\n    int a = 7, b = 2;\n    printf(\"%d\\n\", a / b);\n    return 0;\n}",
+    "verifyC": "#include <stdio.h>\nint main(void) {\n    int a = 7, b = 2;\n    printf(\"%d\\n\", a / b);\n    return 0;\n}\n",
+    "expectedStdout": "3",
+    "options": ["3", "3.5", "4", "1"],
+    "correctIndex": 0,
+    "explanation": "Dividing two `int` values in C performs integer division, truncating the fractional part toward zero (`7 / 2 == 3`)."
+  },
+  {
+    "slug": "p-easy-02",
+    "difficulty": "easy",
+    "topic": "Control Flow & Loops",
+    "prompt": "What does this `for` loop print?",
+    "codeSnippet": "#include <stdio.h>\n\nint main(void) {\n    int sum = 0;\n    for (int i = 1; i <= 4; i++) {\n        sum += i;\n    }\n    printf(\"%d\\n\", sum);\n    return 0;\n}",
+    "verifyC": "#include <stdio.h>\nint main(void) {\n    int sum = 0;\n    for (int i = 1; i <= 4; i++) {\n        sum += i;\n    }\n    printf(\"%d\\n\", sum);\n    return 0;\n}\n",
+    "expectedStdout": "10",
+    "options": ["6", "10", "15", "4"],
+    "correctIndex": 1,
+    "explanation": "`i` runs through `1, 2, 3, 4`, so `sum` accumulates `1 + 2 + 3 + 4 = 10`."
+  },
+  {
+    "slug": "p-easy-03",
+    "difficulty": "easy",
+    "topic": "Basics & Types",
+    "prompt": "Which format specifier is standard in `printf` for a `char` printed as a single character?",
+    "codeSnippet": null,
+    "options": ["%s", "%c", "%d", "%ch"],
+    "correctIndex": 1,
+    "explanation": "`%c` prints a single character, whereas `%s` expects a null-terminated string (`char *`) and `%d` prints a decimal integer."
+  },
+  {
+    "slug": "p-easy-04",
+    "difficulty": "easy",
+    "topic": "Arrays & Strings",
+    "prompt": "What is the output of this string length check?",
+    "codeSnippet": "#include <stdio.h>\n#include <string.h>\n\nint main(void) {\n    char s[] = \"C11\";\n    printf(\"%zu %zu\\n\", sizeof(s), strlen(s));\n    return 0;\n}",
+    "verifyC": "#include <stdio.h>\n#include <string.h>\nint main(void) {\n    char s[] = \"C11\";\n    printf(\"%zu %zu\\n\", sizeof(s), strlen(s));\n    return 0;\n}\n",
+    "expectedStdout": "4 3",
+    "options": ["3 3", "4 3", "4 4", "3 4"],
+    "correctIndex": 1,
+    "explanation": "`sizeof(s)` counts all 4 bytes including the trailing `'\\0'` terminator, while `strlen(s)` counts only the 3 characters before `'\\0'`."
+  },
+  {
+    "slug": "p-easy-05",
+    "difficulty": "easy",
+    "topic": "Operators & Precedence",
+    "prompt": "What does the following snippet print?",
+    "codeSnippet": "#include <stdio.h>\n\nint main(void) {\n    int x = 5;\n    printf(\"%d \", x++);\n    printf(\"%d\\n\", ++x);\n    return 0;\n}",
+    "verifyC": "#include <stdio.h>\nint main(void) {\n    int x = 5;\n    printf(\"%d \", x++);\n    printf(\"%d\\n\", ++x);\n    return 0;\n}\n",
+    "expectedStdout": "5 7",
+    "options": ["5 6", "6 7", "5 7", "6 6"],
+    "correctIndex": 2,
+    "explanation": "Post-increment `x++` yields `5` then makes `x = 6`; pre-increment `++x` increments `x` to `7` first and yields `7`."
+  },
+  {
+    "slug": "p-easy-06",
+    "difficulty": "easy",
+    "topic": "Control Flow & Loops",
+    "prompt": "What is printed when `n = 2`?",
+    "codeSnippet": "#include <stdio.h>\n\nint main(void) {\n    int n = 2;\n    switch (n) {\n        case 1: printf(\"A\");\n        case 2: printf(\"B\");\n        case 3: printf(\"C\"); break;\n        default: printf(\"D\");\n    }\n    printf(\"\\n\");\n    return 0;\n}",
+    "verifyC": "#include <stdio.h>\nint main(void) {\n    int n = 2;\n    switch (n) {\n        case 1: printf(\"A\"); /* fallthrough */\n        case 2: printf(\"B\"); /* fallthrough */\n        case 3: printf(\"C\"); break;\n        default: printf(\"D\");\n    }\n    printf(\"\\n\");\n    return 0;\n}\n",
+    "expectedStdout": "BC",
+    "options": ["B", "BC", "BCD", "ABC"],
+    "correctIndex": 1,
+    "explanation": "Because `case 2` has no `break`, execution falls through into `case 3`, printing `BC` before hitting `break`."
+  },
+  {
+    "slug": "p-easy-07",
+    "difficulty": "easy",
+    "topic": "Pointers",
+    "prompt": "What does this pointer snippet print?",
+    "codeSnippet": "#include <stdio.h>\n\nint main(void) {\n    int x = 42;\n    int *p = &x;\n    *p = 99;\n    printf(\"%d\\n\", x);\n    return 0;\n}",
+    "verifyC": "#include <stdio.h>\nint main(void) {\n    int x = 42;\n    int *p = &x;\n    *p = 99;\n    printf(\"%d\\n\", x);\n    return 0;\n}",
+    "expectedStdout": "99",
+    "options": ["42", "99", "0", "Address of x"],
+    "correctIndex": 1,
+    "explanation": "`p` stores the address of `x`, so assigning `*p = 99` writes `99` directly into `x`."
+  },
+  {
+    "slug": "p-easy-08",
+    "difficulty": "easy",
+    "topic": "Operators & Precedence",
+    "prompt": "What is the value of `result`?",
+    "codeSnippet": "#include <stdio.h>\n\nint main(void) {\n    int result = 2 + 3 * 4;\n    printf(\"%d\\n\", result);\n    return 0;\n}",
+    "verifyC": "#include <stdio.h>\nint main(void) {\n    int result = 2 + 3 * 4;\n    printf(\"%d\\n\", result);\n    return 0;\n}\n",
+    "expectedStdout": "14",
+    "options": ["20", "14", "24", "10"],
+    "correctIndex": 1,
+    "explanation": "Multiplication `*` has higher precedence than addition `+`, so `3 * 4` evaluates to `12`, then `2 + 12 = 14`."
+  },
+  {
+    "slug": "p-easy-09",
+    "difficulty": "easy",
+    "topic": "Arrays & Strings",
+    "prompt": "What is printed by this partially initialized array?",
+    "codeSnippet": "#include <stdio.h>\n\nint main(void) {\n    int arr[4] = {10, 20};\n    printf(\"%d %d\\n\", arr[2], arr[3]);\n    return 0;\n}",
+    "verifyC": "#include <stdio.h>\nint main(void) {\n    int arr[4] = {10, 20};\n    printf(\"%d %d\\n\", arr[2], arr[3]);\n    return 0;\n}\n",
+    "expectedStdout": "0 0",
+    "options": ["0 0", "10 20", "20 0", "Garbage values"],
+    "correctIndex": 0,
+    "explanation": "In C, when an aggregate initializer provides fewer elements than the array size, all remaining elements are zero-initialized."
+  },
+  {
+    "slug": "p-easy-10",
+    "difficulty": "easy",
+    "topic": "Preprocessor & Macros",
+    "prompt": "Which header must be included to use `malloc` and `free`?",
+    "codeSnippet": null,
+    "options": ["<stdio.h>", "<stdlib.h>", "<string.h>", "<malloc.h>"],
+    "correctIndex": 1,
+    "explanation": "Standard C declares `malloc`, `calloc`, `realloc`, and `free` in `<stdlib.h>`."
+  },
+  {
+    "slug": "p-med-01",
+    "difficulty": "medium",
+    "topic": "Pointers",
+    "prompt": "What does this pointer arithmetic code output?",
+    "codeSnippet": "#include <stdio.h>\n\nint main(void) {\n    int a[] = {10, 20, 30, 40};\n    int *p = a + 1;\n    printf(\"%d\\n\", p[2]);\n    return 0;\n}",
+    "verifyC": "#include <stdio.h>\nint main(void) {\n    int a[] = {10, 20, 30, 40};\n    int *p = a + 1;\n    printf(\"%d\\n\", p[2]);\n    return 0;\n}\n",
+    "expectedStdout": "40",
+    "options": ["20", "30", "40", "10"],
+    "correctIndex": 2,
+    "explanation": "`p` points to `a[1]` (`20`), and `p[2]` is `*(p + 2)` which is `a[3]` (`40`)."
+  },
+  {
+    "slug": "p-med-02",
+    "difficulty": "medium",
+    "topic": "Preprocessor & Macros",
+    "prompt": "What is the output of this macro expansion?",
+    "codeSnippet": "#include <stdio.h>\n#define SQ(x) x * x\n\nint main(void) {\n    printf(\"%d\\n\", SQ(2 + 3));\n    return 0;\n}",
+    "verifyC": "#include <stdio.h>\n#define SQ(x) x * x\nint main(void) {\n    printf(\"%d\\n\", SQ(2 + 3));\n    return 0;\n}\n",
+    "expectedStdout": "11",
+    "options": ["25", "11", "13", "10"],
+    "correctIndex": 1,
+    "explanation": "`SQ(2 + 3)` expands textually to `2 + 3 * 2 + 3`, which evaluates as `2 + 6 + 3 = 11` due to missing parentheses."
+  },
+  {
+    "slug": "p-med-03",
+    "difficulty": "medium",
+    "topic": "Bitwise",
+    "prompt": "What does this bitwise expression print?",
+    "codeSnippet": "#include <stdio.h>\n\nint main(void) {\n    unsigned int x = 12;\n    unsigned int y = 10;\n    printf(\"%u\\n\", x ^ y);\n    return 0;\n}",
+    "verifyC": "#include <stdio.h>\nint main(void) {\n    unsigned int x = 12;\n    unsigned int y = 10;\n    printf(\"%u\\n\", x ^ y);\n    return 0;\n}\n",
+    "expectedStdout": "6",
+    "options": ["8", "14", "6", "2"],
+    "correctIndex": 2,
+    "explanation": "In binary, `12` is `1100` and `10` is `1010`. Bitwise XOR yields `0110`, which is `6`."
+  },
+  {
+    "slug": "p-med-04",
+    "difficulty": "medium",
+    "topic": "Control Flow & Loops",
+    "prompt": "What does this `static` variable example output?",
+    "codeSnippet": "#include <stdio.h>\n\nint counter(void) {\n    static int c = 0;\n    return ++c;\n}\n\nint main(void) {\n    int a = counter();\n    int b = counter();\n    int c = counter();\n    printf(\"%d %d %d\\n\", a, b, c);\n    return 0;\n}",
+    "verifyC": "#include <stdio.h>\nint counter(void) {\n    static int c = 0;\n    return ++c;\n}\nint main(void) {\n    int a = counter();\n    int b = counter();\n    int c = counter();\n    printf(\"%d %d %d\\n\", a, b, c);\n    return 0;\n}\n",
+    "expectedStdout": "1 2 3",
+    "options": ["1 1 1", "0 1 2", "1 2 3", "3 2 1"],
+    "correctIndex": 2,
+    "explanation": "A `static` local variable keeps its value across function calls instead of resetting on each call, so sequential calls return `1`, `2`, and `3`."
+  },
+  {
+    "slug": "p-med-05",
+    "difficulty": "medium",
+    "topic": "Operators & Precedence",
+    "prompt": "What is the output due to short-circuit evaluation?",
+    "codeSnippet": "#include <stdio.h>\n\nint main(void) {\n    int a = 0, b = 5;\n    if (a && ++b) {\n        printf(\"yes \");\n    }\n    printf(\"%d\\n\", b);\n    return 0;\n}",
+    "verifyC": "#include <stdio.h>\nint main(void) {\n    int a = 0, b = 5;\n    if (a && ++b) {\n        printf(\"yes \");\n    }\n    printf(\"%d\\n\", b);\n    return 0;\n}\n",
+    "expectedStdout": "5",
+    "options": ["yes 6", "6", "5", "yes 5"],
+    "correctIndex": 2,
+    "explanation": "Because `a` is `0` (false), `&&` short-circuits and never evaluates `++b`, leaving `b` equal to `5`."
+  },
+  {
+    "slug": "p-med-06",
+    "difficulty": "medium",
+    "topic": "Structs & Unions",
+    "prompt": "What does this `union` snippet print?",
+    "codeSnippet": "#include <stdio.h>\n\nunion Box {\n    int i;\n    unsigned char bytes[4];\n};\n\nint main(void) {\n    union Box b;\n    b.i = 0;\n    b.bytes[0] = 0;\n    printf(\"%d\\n\", b.i);\n    return 0;\n}",
+    "verifyC": "#include <stdio.h>\nunion Box {\n    int i;\n    unsigned char bytes[4];\n};\nint main(void) {\n    union Box b;\n    b.i = 0;\n    b.bytes[0] = 0;\n    printf(\"%d\\n\", b.i);\n    return 0;\n}\n",
+    "expectedStdout": "0",
+    "options": ["0", "4", "1", "Compile error"],
+    "correctIndex": 0,
+    "explanation": "All members of a `union` share the same starting address. Zeroing `b.i` and writing `0` to `b.bytes[0]` leaves all bytes zero, so `b.i` is `0`."
+  },
+  {
+    "slug": "p-med-07",
+    "difficulty": "medium",
+    "topic": "Arrays & Strings",
+    "prompt": "What does `sizeof` print inside `foo` vs `main` (assuming 64-bit `sizeof(int *) == 8`, `sizeof(int) == 4`)?",
+    "codeSnippet": "#include <stdio.h>\n\nvoid foo(int arr[10]) {\n    printf(\"%zu\\n\", sizeof(arr));\n}\n\nint main(void) {\n    int x[10] = {0};\n    foo(x);\n    return 0;\n}",
+    "verifyC": "#include <stdio.h>\nvoid foo(int arr[]) {\n    printf(\"%zu\\n\", sizeof(arr[0]));\n}\nint main(void) {\n    int x[10] = {0};\n    foo(x);\n    return 0;\n}\n",
+    "expectedStdout": "4",
+    "matchOptionToStdout": false,
+    "options": ["40", "8", "4", "10"],
+    "correctIndex": 1,
+    "explanation": "Array parameters in C adjust (decay) to pointers (`int *arr`), so `sizeof(arr)` inside `foo` returns the size of a pointer (`8` bytes on 64-bit systems), not `40`."
+  },
+  {
+    "slug": "p-med-08",
+    "difficulty": "medium",
+    "topic": "Memory Management",
+    "prompt": "What happens if you pass `NULL` to `free(NULL)` in standard C?",
+    "codeSnippet": null,
+    "options": [
+      "Undefined behavior / crash",
+      "Compile-time error",
+      "No operation is performed (safe no-op)",
+      "Frees the most recent allocation"
+    ],
+    "correctIndex": 2,
+    "explanation": "The C standard explicitly guarantees that calling `free(NULL)` performs no action and is completely safe."
+  },
+  {
+    "slug": "p-med-09",
+    "difficulty": "medium",
+    "topic": "Undefined Behavior",
+    "prompt": "What does the C11 standard say about modifying a string literal through a pointer?",
+    "codeSnippet": "char *s = \"hello\";\ns[0] = 'H';",
+    "isUndefinedBehavior": true,
+    "options": [
+      "It prints \"Hello\"",
+      "Undefined behavior",
+      "It truncates the string to empty",
+      "It always returns false"
+    ],
+    "correctIndex": 1,
+    "explanation": "String literals reside in read-only storage on many platforms; attempting to modify `s[0]` is **undefined behavior** in C."
+  },
+  {
+    "slug": "p-med-10",
+    "difficulty": "medium",
+    "topic": "Bitwise",
+    "prompt": "What does `n & (n - 1)` equal when `n` is a positive power of two (like `16`)?",
+    "codeSnippet": "#include <stdio.h>\n\nint main(void) {\n    unsigned int n = 16;\n    printf(\"%u\\n\", n & (n - 1));\n    return 0;\n}",
+    "verifyC": "#include <stdio.h>\nint main(void) {\n    unsigned int n = 16;\n    printf(\"%u\\n\", n & (n - 1));\n    return 0;\n}\n",
+    "expectedStdout": "0",
+    "options": ["1", "16", "0", "15"],
+    "correctIndex": 2,
+    "explanation": "`n & (n - 1)` clears the lowest set bit of `n`. Since a power of two has only one set bit, the result is `0`."
+  },
+  {
+    "slug": "p-hard-01",
+    "difficulty": "hard",
+    "topic": "Undefined Behavior",
+    "prompt": "What is the standard C11 classification of this statement?",
+    "codeSnippet": "int i = 1;\nint j = i++ + ++i;",
+    "isUndefinedBehavior": true,
+    "options": [
+      "Always evaluates j = 4",
+      "Always evaluates j = 5",
+      "Undefined behavior (unsequenced modifications to i)",
+      "Implementation-defined constant"
+    ],
+    "correctIndex": 2,
+    "explanation": "`i` is modified twice (`i++` and `++i`) without a sequence point between the two side effects in the same full expression, which is **undefined behavior**."
+  },
+  {
+    "slug": "p-hard-02",
+    "difficulty": "hard",
+    "topic": "Pointers",
+    "prompt": "What does this `const` pointer declaration mean: `const int *p` vs `int * const q`?",
+    "codeSnippet": null,
+    "options": [
+      "`p` is a constant pointer; `q` points to a constant `int`",
+      "`p` points to a constant `int`; `q` is a constant pointer to a mutable `int`",
+      "Both `p` and `q` make both the pointer and target immutable",
+      "Neither allows reading `*p` or `*q`"
+    ],
+    "correctIndex": 1,
+    "explanation": "Read right-to-left: `const int *p` is a mutable pointer to `const int`; `int * const q` is a `const` pointer to mutable `int`."
+  },
+  {
+    "slug": "p-hard-03",
+    "difficulty": "hard",
+    "topic": "Operators & Precedence",
+    "prompt": "What does this C11 program output?",
+    "codeSnippet": "#include <stdio.h>\n\nint main(void) {\n    int a = 1, b = 2, c = 3;\n    int r = (a += 2, b += a, c + b);\n    printf(\"%d\\n\", r);\n    return 0;\n}",
+    "verifyC": "#include <stdio.h>\nint main(void) {\n    int a = 1, b = 2, c = 3;\n    int r = (a += 2, b += a, c + b);\n    printf(\"%d\\n\", r);\n    return 0;\n}\n",
+    "expectedStdout": "8",
+    "options": ["6", "7", "8", "3"],
+    "correctIndex": 2,
+    "explanation": "The comma operator evaluates left-to-right with sequence points: `a` becomes `3`, `b` becomes `2 + 3 = 5`, and the whole expression yields `c + b = 3 + 5 = 8`."
+  },
+  {
+    "slug": "p-hard-04",
+    "difficulty": "hard",
+    "topic": "Memory Management",
+    "prompt": "Which statement about `realloc(ptr, new_size)` is true when it fails and returns `NULL`?",
+    "codeSnippet": null,
+    "options": [
+      "`ptr` is automatically freed by `realloc`",
+      "The original block `ptr` remains valid and must not be overwritten before checking",
+      "`realloc` zeroes out the original block",
+      "`errno` is cleared to `0`"
+    ],
+    "correctIndex": 1,
+    "explanation": "If `realloc` fails and returns `NULL`, the original memory block is untouched. Assigning directly `ptr = realloc(ptr, ...)` leaks `ptr` on failure."
+  },
+  {
+    "slug": "p-hard-05",
+    "difficulty": "hard",
+    "topic": "Pointers",
+    "prompt": "What does this function-pointer snippet output?",
+    "codeSnippet": "#include <stdio.h>\n\nint add(int a, int b) { return a + b; }\nint mul(int a, int b) { return a * b; }\n\nint main(void) {\n    int (*ops[2])(int, int) = {add, mul};\n    printf(\"%d\\n\", ops[1](ops[0](2, 3), 4));\n    return 0;\n}",
+    "verifyC": "#include <stdio.h>\nint add(int a, int b) { return a + b; }\nint mul(int a, int b) { return a * b; }\nint main(void) {\n    int (*ops[2])(int, int) = {add, mul};\n    printf(\"%d\\n\", ops[1](ops[0](2, 3), 4));\n    return 0;\n}\n",
+    "expectedStdout": "20",
+    "options": ["14", "20", "24", "11"],
+    "correctIndex": 1,
+    "explanation": "`ops[0](2, 3)` calls `add(2, 3)` returning `5`. Then `ops[1](5, 4)` calls `mul(5, 4)` returning `20`."
+  },
+  {
+    "slug": "p-hard-06",
+    "difficulty": "hard",
+    "topic": "Arrays & Strings",
+    "prompt": "What does this 2D array pointer expression print?",
+    "codeSnippet": "#include <stdio.h>\n\nint main(void) {\n    int m[2][3] = {{1, 2, 3}, {4, 5, 6}};\n    int (*p)[3] = m;\n    printf(\"%d\\n\", *(*(p + 1) + 2));\n    return 0;\n}",
+    "verifyC": "#include <stdio.h>\nint main(void) {\n    int m[2][3] = {{1, 2, 3}, {4, 5, 6}};\n    int (*p)[3] = m;\n    printf(\"%d\\n\", *(*(p + 1) + 2));\n    return 0;\n}\n",
+    "expectedStdout": "6",
+    "options": ["3", "4", "5", "6"],
+    "correctIndex": 3,
+    "explanation": "`p` is a pointer to an array of 3 ints. `p + 1` advances by one full row to `m[1]`, and `*(p + 1) + 2` points to `m[1][2]`, which is `6`."
+  },
+  {
+    "slug": "p-hard-07",
+    "difficulty": "hard",
+    "topic": "Undefined Behavior",
+    "prompt": "What happens in standard C if signed `int` arithmetic overflows (`INT_MAX + 1`)?",
+    "codeSnippet": null,
+    "isUndefinedBehavior": true,
+    "options": [
+      "It is guaranteed to wrap around to `INT_MIN`",
+      "It saturates at `INT_MAX`",
+      "Undefined behavior",
+      "It automatically promotes to `long long`"
+    ],
+    "correctIndex": 2,
+    "explanation": "Unsigned integer arithmetic wraps modulo `2^N`, whereas signed integer overflow is **undefined behavior** in C (so compilers can optimize assuming it never happens)."
+  },
+  {
+    "slug": "p-hard-08",
+    "difficulty": "hard",
+    "topic": "Preprocessor & Macros",
+    "prompt": "What does the `##` token-pasting operator produce here?",
+    "codeSnippet": "#include <stdio.h>\n#define MAKE_VAR(name, n) name##n\n\nint main(void) {\n    int val2 = 77;\n    printf(\"%d\\n\", MAKE_VAR(val, 2));\n    return 0;\n}",
+    "verifyC": "#include <stdio.h>\n#define MAKE_VAR(name, n) name##n\nint main(void) {\n    int val2 = 77;\n    printf(\"%d\\n\", MAKE_VAR(val, 2));\n    return 0;\n}\n",
+    "expectedStdout": "77",
+    "options": ["2", "77", "Compile error", "val2"],
+    "correctIndex": 1,
+    "explanation": "`##` concatenates tokens `val` and `2` into the identifier `val2`, which prints `77`."
+  },
+  {
+    "slug": "p-hard-09",
+    "difficulty": "hard",
+    "topic": "Basics & Types",
+    "prompt": "What does `sizeof('A')` evaluate to in standard C (not C++) on a 32-bit `int` platform?",
+    "codeSnippet": "#include <stdio.h>\n\nint main(void) {\n    printf(\"%zu\\n\", sizeof('A'));\n    return 0;\n}",
+    "verifyC": "#include <stdio.h>\nint main(void) {\n    printf(\"%zu\\n\", sizeof('A'));\n    return 0;\n}\n",
+    "expectedStdout": "4",
+    "options": ["1", "2", "4", "8"],
+    "correctIndex": 2,
+    "explanation": "Unlike C++, character constants like `'A'` have type `int` in C, so `sizeof('A')` equals `sizeof(int)` (`4` on standard 32/64-bit platforms)."
+  },
+  {
+    "slug": "p-hard-10",
+    "difficulty": "hard",
+    "topic": "Memory Management",
+    "prompt": "What is the key guarantee of the `restrict` keyword on a pointer parameter in C99/C11?",
+    "codeSnippet": "void copy(int * restrict dst, const int * restrict src, size_t n);",
+    "options": [
+      "The pointer cannot be `NULL`",
+      "The pointed-to memory ranges will not alias each other during the function's lifetime",
+      "The memory is allocated on the stack instead of the heap",
+      "The pointer becomes thread-local"
+    ],
+    "correctIndex": 1,
+    "explanation": "`restrict` promises the compiler that no other pointer aliases the referenced object, enabling optimizations like vectorization and avoiding redundant reloads."
+  }
+]
