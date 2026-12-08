@@ -42,6 +42,10 @@ fs.copyFileSync(path.join(rootDir, "src", "scoring.mjs"), path.join(outDir, "sco
 fs.copyFileSync(path.join(rootDir, "src", "gate.mjs"), path.join(outDir, "gate.mjs"));
 fs.copyFileSync(path.join(rootDir, "portable", "START.bat"), path.join(outDir, "START.bat"));
 fs.copyFileSync(path.join(rootDir, "portable", "STOP.bat"), path.join(outDir, "STOP.bat"));
+fs.copyFileSync(path.join(rootDir, "portable", "autorun.inf"), path.join(outDir, "autorun.inf"));
+fs.copyFileSync(path.join(rootDir, "portable", "usb-watcher.ps1"), path.join(outDir, "usb-watcher.ps1"));
+fs.copyFileSync(path.join(rootDir, "portable", "INSTALL-AUTO-LAUNCH-THIS-PC.bat"), path.join(outDir, "INSTALL-AUTO-LAUNCH-THIS-PC.bat"));
+fs.copyFileSync(path.join(rootDir, "portable", "REMOVE-AUTO-LAUNCH-THIS-PC.bat"), path.join(outDir, "REMOVE-AUTO-LAUNCH-THIS-PC.bat"));
 fs.copyFileSync(path.join(rootDir, "portable", "README.md"), path.join(outDir, "README.md"));
 
 // 3. Create & seed pendrive SQLite DB with synchronous=FULL
