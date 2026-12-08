@@ -145,7 +145,9 @@ async function handleRankedGate(env: Env): Promise<Response> {
   });
 }
 
-async function handleRankedStart(request: Request, env: Env): Promise<Response> {
+const ENTRY_PASS_TTL_MS = 2 * 60 * 60 * 1000;
+
+async function handleRankedGateVerify(request: Request, env: Env): Promise<Response> {
   let body: { playerName?: unknown; gateId?: unknown; gateAnswerIndex?: unknown };
   try {
     body = await request.json();
@@ -155,11 +157,10 @@ async function handleRankedStart(request: Request, env: Env): Promise<Response> 
 
   const playerName = sanitizePlayerName(body.playerName);
   if (!playerName) {
-    return errorResponse("Player name must be between 2 and 24 characters");
+    return errorResponse("Player handle must be between 2 and 24 characters");
   }
-
   if (typeof body.gateId !== "string" || !body.gateId) {
-    return errorResponse("Arena entry gate verification is required", 403);
+    return errorResponse("Entry gate challenge is required", 403);
   }
   if (
     typeof body.gateAnswerIndex !== "number" ||
@@ -167,17 +168,19 @@ async function handleRankedStart(request: Request, env: Env): Promise<Response> 
     body.gateAnswerIndex < 0 ||
     body.gateAnswerIndex > 3
   ) {
-    return errorResponse("Please select a valid gate answer (0..3)", 400);
+    return errorResponse("Please select an answer option (1-4)", 400);
   }
 
-  const gateNow = Date.now();
+  const now = Date.now();
+  await env.DB.prepare("DELETE FROM entry_passes WHERE expires_at < ?").bind(now).run();
+
   const gateRow = await env.DB.prepare(
     "SELECT id, question_index, expires_at FROM gate_challenges WHERE id = ?"
   )
     .bind(body.gateId)
     .first<{ id: string; question_index: number; expires_at: number }>();
 
-  if (!gateRow || gateRow.expires_at < gateNow) {
+  if (!gateRow || gateRow.expires_at < now) {
     if (gateRow) {
       await env.DB.prepare("DELETE FROM gate_challenges WHERE id = ?").bind(gateRow.id).run();
     }
@@ -187,19 +190,116 @@ async function handleRankedStart(request: Request, env: Env): Promise<Response> 
     );
   }
 
-  // Consume one-time challenge before checking so failed guesses cannot brute-force the same token
   await env.DB.prepare("DELETE FROM gate_challenges WHERE id = ?").bind(gateRow.id).run();
 
   const gateCheck = checkGateAnswer(gateRow.question_index, body.gateAnswerIndex);
   if (!gateCheck.valid) {
     return jsonResponse(
       {
-        error: "Not quite right — answer a fresh entry question to enter.",
+        error: "Not quite right — try a fresh entry question.",
         hint: gateCheck.hint,
         code: "GATE_WRONG",
       },
       403
     );
+  }
+
+  const entryToken = crypto.randomUUID();
+  const expiresAt = now + ENTRY_PASS_TTL_MS;
+  await env.DB.prepare(
+    "INSERT INTO entry_passes (token, player_name, expires_at) VALUES (?, ?, ?)"
+  )
+    .bind(entryToken, playerName, expiresAt)
+    .run();
+
+  return jsonResponse({
+    ok: true,
+    entryToken,
+    playerName,
+    expiresAt,
+  });
+}
+
+async function handleRankedStart(request: Request, env: Env): Promise<Response> {
+  let body: {
+    entryToken?: unknown;
+    playerName?: unknown;
+    gateId?: unknown;
+    gateAnswerIndex?: unknown;
+  };
+  try {
+    body = await request.json();
+  } catch {
+    return errorResponse("Invalid JSON body");
+  }
+
+  const gateNow = Date.now();
+  let playerName: string | null = null;
+
+  if (typeof body.entryToken === "string" && body.entryToken) {
+    const pass = await env.DB.prepare(
+      "SELECT token, player_name, expires_at FROM entry_passes WHERE token = ?"
+    )
+      .bind(body.entryToken)
+      .first<{ token: string; player_name: string; expires_at: number }>();
+
+    if (!pass || pass.expires_at < gateNow) {
+      if (pass) {
+        await env.DB.prepare("DELETE FROM entry_passes WHERE token = ?").bind(pass.token).run();
+      }
+      return jsonResponse(
+        { error: "Entry session expired. Please complete the entry check again.", code: "ENTRY_EXPIRED" },
+        403
+      );
+    }
+    playerName = pass.player_name;
+  } else {
+    playerName = sanitizePlayerName(body.playerName);
+    if (!playerName) {
+      return errorResponse("Player name must be between 2 and 24 characters");
+    }
+
+    if (typeof body.gateId !== "string" || !body.gateId) {
+      return errorResponse("Arena entry gate verification is required", 403);
+    }
+    if (
+      typeof body.gateAnswerIndex !== "number" ||
+      !Number.isInteger(body.gateAnswerIndex) ||
+      body.gateAnswerIndex < 0 ||
+      body.gateAnswerIndex > 3
+    ) {
+      return errorResponse("Please select a valid gate answer (0..3)", 400);
+    }
+
+    const gateRow = await env.DB.prepare(
+      "SELECT id, question_index, expires_at FROM gate_challenges WHERE id = ?"
+    )
+      .bind(body.gateId)
+      .first<{ id: string; question_index: number; expires_at: number }>();
+
+    if (!gateRow || gateRow.expires_at < gateNow) {
+      if (gateRow) {
+        await env.DB.prepare("DELETE FROM gate_challenges WHERE id = ?").bind(gateRow.id).run();
+      }
+      return jsonResponse(
+        { error: "Entry challenge expired. Try a fresh question.", code: "GATE_EXPIRED" },
+        403
+      );
+    }
+
+    await env.DB.prepare("DELETE FROM gate_challenges WHERE id = ?").bind(gateRow.id).run();
+
+    const gateCheck = checkGateAnswer(gateRow.question_index, body.gateAnswerIndex);
+    if (!gateCheck.valid) {
+      return jsonResponse(
+        {
+          error: "Not quite right — answer a fresh entry question to enter.",
+          hint: gateCheck.hint,
+          code: "GATE_WRONG",
+        },
+        403
+      );
+    }
   }
 
   const selectedIds: number[] = [];
@@ -834,6 +934,9 @@ export default {
       }
       if (url.pathname === "/api/ranked/gate" && request.method === "GET") {
         return handleRankedGate(env);
+      }
+      if (url.pathname === "/api/ranked/gate/verify" && request.method === "POST") {
+        return handleRankedGateVerify(request, env);
       }
       if (url.pathname === "/api/ranked/start" && request.method === "POST") {
         return handleRankedStart(request, env);

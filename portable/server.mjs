@@ -116,6 +116,14 @@ db.exec(`
   );
 
   CREATE INDEX IF NOT EXISTS idx_gate_expires ON gate_challenges(expires_at);
+
+  CREATE TABLE IF NOT EXISTS entry_passes (
+    token TEXT PRIMARY KEY,
+    player_name TEXT NOT NULL,
+    expires_at INTEGER NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_entry_passes_expires ON entry_passes(expires_at);
 `);
 
 // Ensure 'synced' column exists if DB was initialized from base schema
@@ -417,7 +425,7 @@ async function handleApi(req, res, url) {
     });
   }
 
-  if (url.pathname === "/api/ranked/start" && req.method === "POST") {
+  if (url.pathname === "/api/ranked/gate/verify" && req.method === "POST") {
     let body;
     try {
       body = await readJsonBody(req);
@@ -427,11 +435,10 @@ async function handleApi(req, res, url) {
 
     const playerName = sanitizePlayerName(body.playerName);
     if (!playerName) {
-      return sendError(res, "Player name must be between 2 and 24 characters");
+      return sendError(res, "Player handle must be between 2 and 24 characters");
     }
-
     if (typeof body.gateId !== "string" || !body.gateId) {
-      return sendError(res, "Arena entry gate verification is required", 403);
+      return sendError(res, "Entry gate challenge is required", 403);
     }
     if (
       typeof body.gateAnswerIndex !== "number" ||
@@ -439,15 +446,15 @@ async function handleApi(req, res, url) {
       body.gateAnswerIndex < 0 ||
       body.gateAnswerIndex > 3
     ) {
-      return sendError(res, "Please select a valid gate answer (0..3)", 400);
+      return sendError(res, "Please select an answer option (1-4)", 400);
     }
 
-    const gateNow = Date.now();
+    const now = Date.now();
     const gateRow = db
       .prepare("SELECT id, question_index, expires_at FROM gate_challenges WHERE id = ?")
       .get(body.gateId);
 
-    if (!gateRow || gateRow.expires_at < gateNow) {
+    if (!gateRow || gateRow.expires_at < now) {
       if (gateRow) {
         runTx(() => {
           db.prepare("DELETE FROM gate_challenges WHERE id = ?").run(gateRow.id);
@@ -469,12 +476,113 @@ async function handleApi(req, res, url) {
       return sendJson(
         res,
         {
-          error: "Not quite right — answer a fresh entry question to enter.",
+          error: "Not quite right — try a fresh entry question.",
           hint: gateCheck.hint,
           code: "GATE_WRONG",
         },
         403
       );
+    }
+
+    const entryToken = crypto.randomUUID();
+    const expiresAt = now + 2 * 60 * 60 * 1000;
+    runTx(() => {
+      db.prepare("DELETE FROM entry_passes WHERE expires_at < ?").run(now);
+      db.prepare("INSERT INTO entry_passes (token, player_name, expires_at) VALUES (?, ?, ?)").run(
+        entryToken,
+        playerName,
+        expiresAt
+      );
+    });
+
+    return sendJson(res, {
+      ok: true,
+      entryToken,
+      playerName,
+      expiresAt,
+    });
+  }
+
+  if (url.pathname === "/api/ranked/start" && req.method === "POST") {
+    let body;
+    try {
+      body = await readJsonBody(req);
+    } catch (e) {
+      return sendError(res, e.message);
+    }
+
+    const gateNow = Date.now();
+    let playerName = null;
+
+    if (typeof body.entryToken === "string" && body.entryToken) {
+      const pass = db
+        .prepare("SELECT token, player_name, expires_at FROM entry_passes WHERE token = ?")
+        .get(body.entryToken);
+
+      if (!pass || pass.expires_at < gateNow) {
+        if (pass) {
+          runTx(() => {
+            db.prepare("DELETE FROM entry_passes WHERE token = ?").run(pass.token);
+          });
+        }
+        return sendJson(
+          res,
+          { error: "Entry session expired. Please complete the entry check again.", code: "ENTRY_EXPIRED" },
+          403
+        );
+      }
+      playerName = pass.player_name;
+    } else {
+      playerName = sanitizePlayerName(body.playerName);
+      if (!playerName) {
+        return sendError(res, "Player name must be between 2 and 24 characters");
+      }
+
+      if (typeof body.gateId !== "string" || !body.gateId) {
+        return sendError(res, "Arena entry gate verification is required", 403);
+      }
+      if (
+        typeof body.gateAnswerIndex !== "number" ||
+        !Number.isInteger(body.gateAnswerIndex) ||
+        body.gateAnswerIndex < 0 ||
+        body.gateAnswerIndex > 3
+      ) {
+        return sendError(res, "Please select a valid gate answer (0..3)", 400);
+      }
+
+      const gateRow = db
+        .prepare("SELECT id, question_index, expires_at FROM gate_challenges WHERE id = ?")
+        .get(body.gateId);
+
+      if (!gateRow || gateRow.expires_at < gateNow) {
+        if (gateRow) {
+          runTx(() => {
+            db.prepare("DELETE FROM gate_challenges WHERE id = ?").run(gateRow.id);
+          });
+        }
+        return sendJson(
+          res,
+          { error: "Entry challenge expired. Try a fresh question.", code: "GATE_EXPIRED" },
+          403
+        );
+      }
+
+      runTx(() => {
+        db.prepare("DELETE FROM gate_challenges WHERE id = ?").run(gateRow.id);
+      });
+
+      const gateCheck = checkGateAnswer(gateRow.question_index, body.gateAnswerIndex);
+      if (!gateCheck.valid) {
+        return sendJson(
+          res,
+          {
+            error: "Not quite right — answer a fresh entry question to enter.",
+            hint: gateCheck.hint,
+            code: "GATE_WRONG",
+          },
+          403
+        );
+      }
     }
 
     const selectedIds = [];

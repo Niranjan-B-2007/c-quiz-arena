@@ -31,10 +31,15 @@
           <span class="brand-title">C Quiz Arena</span>
         </button>
 
-        <nav class="topbar-nav" aria-label="Primary">
+        <span class="mono-tag" id="gate-locked-status">Entry Gate</span>
+
+        <nav class="topbar-nav hidden" id="topbar-nav" aria-label="Primary">
           <button class="nav-btn active" data-nav="home" type="button">Arena</button>
           <button class="nav-btn" data-nav="practice" type="button">Practice</button>
           <button class="nav-btn" data-nav="leaderboard" type="button">Standings</button>
+          <button class="nav-btn" id="switch-handle-btn" type="button" title="Switch player handle">
+            Switch
+          </button>
         </nav>
       </header>
 
@@ -44,40 +49,99 @@
       </div>
 
       <main id="main-content" class="main-content">
-        <!-- HOME / ASYMMETRIC WORKBENCH LOBBY -->
-        <section id="view-home" class="view active">
-          <div class="lobby-grid">
-            <div class="lobby-primary">
-              <div class="eyebrow">ANSI C11 · GCC-verified snippets · Keys 1–4</div>
-              <h1>Prove your C instincts against the clock.</h1>
+        <!-- OPENING SCREEN: ENTRY GATE (PLAYER NAME + 1 LITE CS/C QUESTION) -->
+        <section id="view-gate" class="view active">
+          <div class="gate-layout">
+            <form id="gate-entry-form" class="gate-card" novalidate>
+              <div class="eyebrow">Step 1 · Entry gate</div>
+              <h1>Enter your handle &amp; clear the warm-up.</h1>
               <p class="lead">
-                Thirty questions across three escalating rounds. Timers tighten each stage; speed and consecutive streaks multiply your score.
+                Answer one quick C/computing trivia question to unlock the Arena, Practice mode, and Standings.
               </p>
 
-              <form id="start-ranked-form" class="entry-form" novalidate>
-                <div class="field-group">
-                  <label class="field-label" for="player-name">Player handle</label>
-                  <div class="input-row">
-                    <input
-                      id="player-name"
-                      name="playerName"
-                      type="text"
-                      minlength="2"
-                      maxlength="24"
-                      placeholder="ptr_wizard"
-                      autocomplete="nickname"
-                      required
-                    />
-                    <button class="btn btn-primary" type="submit" id="start-ranked-btn">
-                      Enter Arena
-                    </button>
-                  </div>
-                  <p class="field-hint">
-                    2–24 characters. Starts with one quick CS warm-up question before Round 1 begins.
-                  </p>
+              <div class="field-group">
+                <label class="field-label" for="gate-player-name">Player handle</label>
+                <input
+                  id="gate-player-name"
+                  name="playerName"
+                  type="text"
+                  minlength="2"
+                  maxlength="24"
+                  placeholder="ptr_wizard"
+                  autocomplete="nickname"
+                  required
+                />
+                <p class="field-hint">2–24 characters. Shown on the global standings board.</p>
+              </div>
+
+              <div class="gate-question-block">
+                <div class="gate-q-head">
+                  <span class="field-label">Lite entry question</span>
+                  <button class="text-link" type="button" id="gate-refresh-btn">New question</button>
                 </div>
-                <p id="start-error" class="inline-error hidden" role="alert"></p>
-              </form>
+                <h2 class="question-prompt" id="gate-prompt">Loading entry question...</h2>
+                <div class="options-grid" id="gate-options" role="radiogroup" aria-label="Entry question choices"></div>
+              </div>
+
+              <p id="gate-feedback" class="inline-error hidden" role="alert"></p>
+
+              <div class="gate-submit-row">
+                <button class="btn btn-primary" type="submit" id="gate-submit-btn">
+                  Unlock &amp; Enter Arena
+                </button>
+                <span class="field-hint">Pick 1–4, then submit</span>
+              </div>
+            </form>
+
+            <aside class="gate-aside" aria-label="Arena format overview">
+              <div class="telemetry-head">
+                <h2>Inside the Arena</h2>
+                <span class="mono-tag">30 Q total</span>
+              </div>
+
+              <div class="pipeline-vertical">
+                <div class="stage-item">
+                  <span class="stage-num">01</span>
+                  <div class="stage-meta">
+                    <strong>Round 1 · Easy</strong>
+                    <span>10 questions · 20s per question</span>
+                  </div>
+                </div>
+                <div class="stage-item">
+                  <span class="stage-num">02</span>
+                  <div class="stage-meta">
+                    <strong>Round 2 · Medium</strong>
+                    <span>10 questions · 15s per question</span>
+                  </div>
+                </div>
+                <div class="stage-item">
+                  <span class="stage-num">03</span>
+                  <div class="stage-meta">
+                    <strong>Round 3 · Hard</strong>
+                    <span>10 questions · 10s per question</span>
+                  </div>
+                </div>
+              </div>
+
+              <ul class="aside-facts">
+                <li>Explanations ("Why") after every round</li>
+                <li>Speed + consecutive streak bonuses</li>
+                <li>Topic weak-spot breakdown at finish</li>
+                <li>Untimed practice bank included</li>
+              </ul>
+            </aside>
+          </div>
+        </section>
+
+        <!-- UNLOCKED ARENA LOBBY -->
+        <section id="view-home" class="view">
+          <div class="lobby-grid">
+            <div class="lobby-primary">
+              <div class="eyebrow" id="arena-handle-eyebrow">Verified handle</div>
+              <h1>Ready for Round 1.</h1>
+              <p class="lead">
+                Everyone plays all 3 rounds (30 questions total). Timers start only after you launch Round 1.
+              </p>
 
               <div class="pipeline-strip" aria-label="Round progression">
                 <div class="stage-item">
@@ -105,11 +169,15 @@
                 </div>
               </div>
 
-              <div class="lobby-secondary-links">
+              <div class="lobby-actions">
+                <button class="btn btn-primary" type="button" id="start-ranked-btn">
+                  Start Ranked Arena
+                </button>
                 <button class="btn btn-ghost" type="button" id="go-practice-btn">
                   Open untimed practice
                 </button>
               </div>
+              <p id="start-error" class="inline-error hidden" role="alert"></p>
             </div>
 
             <aside class="lobby-telemetry" aria-label="Leaderboard snapshot">
@@ -142,23 +210,6 @@
                 </ol>
               </div>
             </aside>
-          </div>
-        </section>
-
-        <!-- ENTRY GATE CHALLENGE -->
-        <section id="view-gate" class="view">
-          <div class="gate-shell">
-            <div class="gate-top">
-              <button class="btn btn-ghost btn-sm" type="button" id="gate-back-btn">← Back</button>
-              <span class="mono-tag" id="gate-player-tag">Handle: —</span>
-            </div>
-
-            <div class="gate-card">
-              <div class="eyebrow">Entry check · Answer 1 lite question to unlock Round 1</div>
-              <h2 class="question-prompt" id="gate-prompt">Loading entry question...</h2>
-              <div class="options-grid" id="gate-options"></div>
-              <div id="gate-feedback" class="inline-error hidden" role="alert"></div>
-            </div>
           </div>
         </section>
 

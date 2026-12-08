@@ -1,10 +1,12 @@
 const state = {
-  activeView: "home",
-  pendingPlayerName: "",
+  activeView: "gate",
+  entryToken: null,
+  verifiedPlayerName: "",
   gate: {
     gateId: null,
     prompt: "",
     options: [],
+    selectedIndex: null,
     locked: false,
   },
   ranked: {
@@ -99,7 +101,19 @@ function renderHighlightedCCode(codeEl, source) {
   }
 }
 
+function updateGateLockChrome() {
+  const unlocked = Boolean(state.entryToken);
+  $("topbar-nav").classList.toggle("hidden", !unlocked);
+  $("gate-locked-status").classList.toggle("hidden", unlocked);
+  if (unlocked) {
+    $("arena-handle-eyebrow").textContent = `Signed in as ${state.verifiedPlayerName}`;
+  }
+}
+
 function showView(name) {
+  if (!state.entryToken && name !== "gate") {
+    name = "gate";
+  }
   if (state.activeView === "quiz" && name !== "quiz") {
     stopQuestionTimer();
   }
@@ -107,10 +121,9 @@ function showView(name) {
   document.querySelectorAll(".view").forEach((el) => {
     el.classList.toggle("active", el.id === `view-${name}`);
   });
-  document.querySelectorAll(".nav-btn").forEach((btn) => {
+  document.querySelectorAll(".nav-btn[data-nav]").forEach((btn) => {
     const target = btn.getAttribute("data-nav");
-    const isHomeFamily =
-      name === "home" || name === "gate" || name === "quiz" || name === "round-review" || name === "results";
+    const isHomeFamily = name === "home" || name === "quiz" || name === "round-review" || name === "results";
     btn.classList.toggle("active", target === (isHomeFamily ? "home" : name));
   });
 }
@@ -124,14 +137,147 @@ async function apiJson(url, options = {}) {
   if (!res.ok) {
     const err = new Error(data.error || `Request failed (${res.status})`);
     err.payload = data;
+    err.status = res.status;
     throw err;
   }
   return data;
 }
 
+/* ---------------- OPENING ENTRY GATE ---------------- */
+
+async function loadFreshGateQuestion() {
+  state.gate.locked = true;
+  state.gate.selectedIndex = null;
+  $("gate-prompt").textContent = "Loading entry question...";
+  const optsEl = $("gate-options");
+  optsEl.textContent = "";
+
+  try {
+    const data = await apiJson("/api/ranked/gate");
+    state.gate.gateId = data.gateId;
+    state.gate.prompt = data.prompt;
+    state.gate.options = data.options;
+    state.gate.locked = false;
+
+    $("gate-prompt").textContent = data.prompt;
+    data.options.forEach((optText, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "option-btn";
+      btn.setAttribute("role", "radio");
+      btn.setAttribute("aria-checked", "false");
+
+      const keySpan = document.createElement("span");
+      keySpan.className = "option-key";
+      keySpan.textContent = String(idx + 1);
+
+      const textSpan = document.createElement("span");
+      textSpan.textContent = optText;
+
+      btn.append(keySpan, textSpan);
+      btn.addEventListener("click", () => selectGateOption(idx));
+      optsEl.appendChild(btn);
+    });
+  } catch (err) {
+    $("gate-prompt").textContent = "Could not load entry question.";
+    const fb = $("gate-feedback");
+    fb.textContent = err.message;
+    fb.classList.remove("hidden");
+  }
+}
+
+function selectGateOption(idx) {
+  if (state.gate.locked) return;
+  state.gate.selectedIndex = idx;
+  const buttons = Array.from($("gate-options").querySelectorAll("button"));
+  buttons.forEach((btn, i) => {
+    const isSel = i === idx;
+    btn.classList.toggle("selected", isSel);
+    btn.setAttribute("aria-checked", isSel ? "true" : "false");
+  });
+  $("gate-feedback").classList.add("hidden");
+}
+
+async function submitOpeningGate(e) {
+  e.preventDefault();
+  if (state.gate.locked) return;
+
+  const feedbackEl = $("gate-feedback");
+  feedbackEl.classList.add("hidden");
+
+  const name = $("gate-player-name").value.trim().replace(/\s+/g, " ");
+  if (name.length < 2 || name.length > 24) {
+    feedbackEl.textContent = "Enter a player handle between 2 and 24 characters.";
+    feedbackEl.classList.remove("hidden");
+    $("gate-player-name").focus();
+    return;
+  }
+  if (state.gate.selectedIndex === null) {
+    feedbackEl.textContent = "Select one answer to the lite entry question first.";
+    feedbackEl.classList.remove("hidden");
+    return;
+  }
+
+  state.gate.locked = true;
+  const submitBtn = $("gate-submit-btn");
+  submitBtn.disabled = true;
+  const buttons = Array.from($("gate-options").querySelectorAll("button"));
+  buttons.forEach((b) => (b.disabled = true));
+
+  try {
+    const res = await apiJson("/api/ranked/gate/verify", {
+      method: "POST",
+      body: JSON.stringify({
+        playerName: name,
+        gateId: state.gate.gateId,
+        gateAnswerIndex: state.gate.selectedIndex,
+      }),
+    });
+
+    if (buttons[state.gate.selectedIndex]) {
+      buttons[state.gate.selectedIndex].classList.remove("selected");
+      buttons[state.gate.selectedIndex].classList.add("correct");
+    }
+
+    state.entryToken = res.entryToken;
+    state.verifiedPlayerName = res.playerName;
+    localStorage.setItem("c_quiz_handle", res.playerName);
+    updateGateLockChrome();
+    showView("home");
+    void loadLeaderboard();
+  } catch (err) {
+    if (buttons[state.gate.selectedIndex]) {
+      buttons[state.gate.selectedIndex].classList.remove("selected");
+      buttons[state.gate.selectedIndex].classList.add("wrong");
+    }
+    const hint = err.payload?.hint ? ` Hint: ${err.payload.hint}` : "";
+    feedbackEl.textContent = `${err.message}${hint}`;
+    feedbackEl.classList.remove("hidden");
+
+    setTimeout(() => {
+      if (state.activeView === "gate") {
+        void loadFreshGateQuestion();
+      }
+    }, 950);
+  } finally {
+    submitBtn.disabled = false;
+  }
+}
+
+function lockToGate() {
+  stopQuestionTimer();
+  state.entryToken = null;
+  state.verifiedPlayerName = "";
+  $("gate-feedback").classList.add("hidden");
+  updateGateLockChrome();
+  showView("gate");
+  void loadFreshGateQuestion();
+}
+
 /* ---------------- LEADERBOARD ---------------- */
 
 async function loadLeaderboard() {
+  if (!state.entryToken) return;
   try {
     const data = await apiJson("/api/leaderboard?limit=50");
     const top = data.highlights?.topScore;
@@ -206,89 +352,6 @@ async function loadLeaderboard() {
     }
   } catch (err) {
     console.error("Failed to load leaderboard:", err);
-  }
-}
-
-/* ---------------- ARENA ENTRY GATE ---------------- */
-
-async function openGateChallenge(playerName) {
-  state.pendingPlayerName = playerName;
-  $("gate-player-tag").textContent = `Handle: ${playerName}`;
-  $("gate-feedback").classList.add("hidden");
-  showView("gate");
-  await loadFreshGateQuestion();
-}
-
-async function loadFreshGateQuestion() {
-  state.gate.locked = true;
-  $("gate-prompt").textContent = "Loading entry question...";
-  const optsEl = $("gate-options");
-  optsEl.textContent = "";
-
-  const data = await apiJson("/api/ranked/gate");
-  state.gate.gateId = data.gateId;
-  state.gate.prompt = data.prompt;
-  state.gate.options = data.options;
-  state.gate.locked = false;
-
-  $("gate-prompt").textContent = data.prompt;
-  data.options.forEach((optText, idx) => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "option-btn";
-
-    const keySpan = document.createElement("span");
-    keySpan.className = "option-key";
-    keySpan.textContent = String(idx + 1);
-
-    const textSpan = document.createElement("span");
-    textSpan.textContent = optText;
-
-    btn.append(keySpan, textSpan);
-    btn.addEventListener("click", () => submitGateAnswer(idx));
-    optsEl.appendChild(btn);
-  });
-}
-
-async function submitGateAnswer(selectedIndex) {
-  if (state.gate.locked || !state.gate.gateId) return;
-  state.gate.locked = true;
-
-  const buttons = Array.from($("gate-options").querySelectorAll("button"));
-  buttons.forEach((b) => (b.disabled = true));
-  const feedbackEl = $("gate-feedback");
-  feedbackEl.classList.add("hidden");
-
-  try {
-    const data = await apiJson("/api/ranked/start", {
-      method: "POST",
-      body: JSON.stringify({
-        playerName: state.pendingPlayerName,
-        gateId: state.gate.gateId,
-        gateAnswerIndex: selectedIndex,
-      }),
-    });
-
-    if (buttons[selectedIndex]) buttons[selectedIndex].classList.add("correct");
-    state.ranked.sessionId = data.sessionId;
-    state.ranked.playerName = data.playerName;
-    state.ranked.score = 0;
-    state.ranked.streak = 0;
-    localStorage.setItem("c_quiz_handle", data.playerName);
-    renderRankedQuestion(data.question);
-  } catch (err) {
-    if (buttons[selectedIndex]) buttons[selectedIndex].classList.add("wrong");
-    const hint = err.payload?.hint ? ` Hint: ${err.payload.hint}` : "";
-    feedbackEl.textContent = `${err.message}${hint}`;
-    feedbackEl.classList.remove("hidden");
-
-    setTimeout(() => {
-      if (state.activeView === "gate") {
-        void loadFreshGateQuestion().catch((e) => {
-          feedbackEl.textContent = e.message;
-        });
-      }
-    }, 900);
   }
 }
 
@@ -383,6 +446,37 @@ function renderRankedQuestion(q) {
 
   showView("quiz");
   startQuestionTimer(q.timeLimitMs);
+}
+
+async function startRankedArena() {
+  const errEl = $("start-error");
+  errEl.classList.add("hidden");
+  const btn = $("start-ranked-btn");
+  btn.disabled = true;
+
+  try {
+    const data = await apiJson("/api/ranked/start", {
+      method: "POST",
+      body: JSON.stringify({ entryToken: state.entryToken }),
+    });
+    state.ranked.sessionId = data.sessionId;
+    state.ranked.playerName = data.playerName;
+    state.ranked.score = 0;
+    state.ranked.streak = 0;
+    renderRankedQuestion(data.question);
+  } catch (err) {
+    if (err.payload?.code === "ENTRY_EXPIRED") {
+      lockToGate();
+      const fb = $("gate-feedback");
+      fb.textContent = err.message;
+      fb.classList.remove("hidden");
+      return;
+    }
+    errEl.textContent = err.message;
+    errEl.classList.remove("hidden");
+  } finally {
+    btn.disabled = false;
+  }
 }
 
 async function submitRankedAnswer(selectedIndex, timedOut) {
@@ -742,7 +836,7 @@ function nextPracticeQuestion() {
 /* ---------------- EVENTS & KEYBOARD ---------------- */
 
 function setupEvents() {
-  document.querySelectorAll(".nav-btn").forEach((btn) => {
+  document.querySelectorAll(".nav-btn[data-nav]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const target = btn.getAttribute("data-nav");
       showView(target);
@@ -751,8 +845,15 @@ function setupEvents() {
     });
   });
 
-  $("nav-home").addEventListener("click", () => showView("home"));
-  $("gate-back-btn").addEventListener("click", () => showView("home"));
+  $("nav-home").addEventListener("click", () => showView(state.entryToken ? "home" : "gate"));
+  $("switch-handle-btn").addEventListener("click", lockToGate);
+  $("gate-refresh-btn").addEventListener("click", () => {
+    $("gate-feedback").classList.add("hidden");
+    void loadFreshGateQuestion();
+  });
+  $("gate-entry-form").addEventListener("submit", submitOpeningGate);
+
+  $("start-ranked-btn").addEventListener("click", startRankedArena);
   $("go-practice-btn").addEventListener("click", () => {
     showView("practice");
     if (state.practice.questions.length === 0) loadPracticeSet();
@@ -767,32 +868,6 @@ function setupEvents() {
   });
   $("play-again-btn").addEventListener("click", () => showView("home"));
   $("refresh-leaderboard-btn").addEventListener("click", loadLeaderboard);
-
-  $("start-ranked-form").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const errEl = $("start-error");
-    errEl.classList.add("hidden");
-
-    const name = $("player-name").value.trim().replace(/\s+/g, " ");
-    if (name.length < 2 || name.length > 24) {
-      errEl.textContent = "Player handle must be between 2 and 24 characters.";
-      errEl.classList.remove("hidden");
-      $("player-name").focus();
-      return;
-    }
-
-    const btn = $("start-ranked-btn");
-    btn.disabled = true;
-    try {
-      await openGateChallenge(name);
-    } catch (err) {
-      errEl.textContent = err.message;
-      errEl.classList.remove("hidden");
-      showView("home");
-    } finally {
-      btn.disabled = false;
-    }
-  });
 
   $("next-round-btn").addEventListener("click", advanceToNextRound);
   $("next-round-btn-bottom").addEventListener("click", advanceToNextRound);
@@ -810,7 +885,7 @@ function setupEvents() {
       const idx = Number(e.key) - 1;
       if (state.activeView === "gate" && !state.gate.locked) {
         e.preventDefault();
-        submitGateAnswer(idx);
+        selectGateOption(idx);
       } else if (state.activeView === "quiz" && !state.ranked.locked) {
         e.preventDefault();
         submitRankedAnswer(idx, false);
@@ -854,9 +929,11 @@ async function refreshPortableStatus() {
 
 (function init() {
   const savedHandle = localStorage.getItem("c_quiz_handle");
-  if (savedHandle) $("player-name").value = savedHandle;
+  if (savedHandle) $("gate-player-name").value = savedHandle;
   setupEvents();
-  loadLeaderboard();
+  updateGateLockChrome();
+  showView("gate");
+  void loadFreshGateQuestion();
   refreshPortableStatus();
   setInterval(refreshPortableStatus, 10000);
 })();

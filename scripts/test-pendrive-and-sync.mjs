@@ -50,12 +50,21 @@ async function playFullRankedRun(baseUrl, playerName) {
   const gateAnswerIndex = gateLookup.get(gateRes.data.prompt);
   assert.notEqual(gateAnswerIndex, undefined, `Missing gate answer for ${gateRes.data.prompt}`);
 
-  const start = await api(baseUrl, "/api/ranked/start", {
+  const verifyRes = await api(baseUrl, "/api/ranked/gate/verify", {
     method: "POST",
     body: JSON.stringify({
       playerName,
       gateId: gateRes.data.gateId,
       gateAnswerIndex,
+    }),
+  });
+  assert.equal(verifyRes.status, 200);
+  assert.ok(verifyRes.data.entryToken);
+
+  const start = await api(baseUrl, "/api/ranked/start", {
+    method: "POST",
+    body: JSON.stringify({
+      entryToken: verifyRes.data.entryToken,
     }),
   });
   assert.equal(start.status, 200, `Start failed on ${baseUrl}: ${JSON.stringify(start.data)}`);
