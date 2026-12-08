@@ -6,11 +6,12 @@ import {
   ROUND_ORDER,
   TIME_LIMITS_MS,
   TOTAL_RANKED_QUESTIONS,
-} from "./scoring.ts";
+} from "./scoring.mjs";
 
 export interface Env {
   DB: D1Database;
   ASSETS: Fetcher;
+  SYNC_SECRET?: string;
 }
 
 interface QuestionRow {
@@ -608,6 +609,147 @@ async function handlePracticeCheck(request: Request, env: Env): Promise<Response
   });
 }
 
+function timingSafeEqualStr(a: string, b: string): boolean {
+  const enc = new TextEncoder();
+  const ab = enc.encode(a);
+  const bb = enc.encode(b);
+  if (ab.length !== bb.length) return false;
+  let diff = 0;
+  for (let i = 0; i < ab.length; i++) {
+    diff |= ab[i] ^ bb[i];
+  }
+  return diff === 0;
+}
+
+interface SyncEntryPayload {
+  sessionId?: unknown;
+  playerName?: unknown;
+  score?: unknown;
+  rawCorrect?: unknown;
+  totalQuestions?: unknown;
+  easyCorrect?: unknown;
+  mediumCorrect?: unknown;
+  hardCorrect?: unknown;
+  maxStreak?: unknown;
+  totalTimeMs?: unknown;
+  createdAt?: unknown;
+}
+
+async function handleLeaderboardSync(request: Request, env: Env): Promise<Response> {
+  if (!env.SYNC_SECRET) {
+    return errorResponse("Sync secret not configured on server", 503);
+  }
+
+  const auth = request.headers.get("authorization") ?? "";
+  const match = auth.match(/^Bearer\s+(.+)$/i);
+  if (!match || !timingSafeEqualStr(match[1].trim(), env.SYNC_SECRET)) {
+    return errorResponse("Unauthorized", 401);
+  }
+
+  let body: { entries?: unknown };
+  try {
+    body = await request.json();
+  } catch {
+    return errorResponse("Invalid JSON body");
+  }
+
+  if (!Array.isArray(body.entries) || body.entries.length > 500) {
+    return errorResponse("entries must be an array of at most 500 items");
+  }
+
+  const stmts: D1PreparedStatement[] = [];
+  for (const raw of body.entries as SyncEntryPayload[]) {
+    if (typeof raw.sessionId !== "string" || raw.sessionId.length < 8 || raw.sessionId.length > 64) continue;
+    const playerName = sanitizePlayerName(raw.playerName);
+    if (!playerName) continue;
+    const score = Number(raw.score);
+    const rawCorrect = Number(raw.rawCorrect);
+    const totalQuestions = Number(raw.totalQuestions);
+    const easyCorrect = Number(raw.easyCorrect);
+    const mediumCorrect = Number(raw.mediumCorrect);
+    const hardCorrect = Number(raw.hardCorrect);
+    const maxStreak = Number(raw.maxStreak);
+    const totalTimeMs = Number(raw.totalTimeMs);
+    const createdAt = typeof raw.createdAt === "string" && raw.createdAt.length <= 32 ? raw.createdAt : null;
+
+    if (
+      !Number.isInteger(score) || score < 0 || score > 50_000 ||
+      !Number.isInteger(rawCorrect) || rawCorrect < 0 || rawCorrect > 30 ||
+      totalQuestions !== 30 ||
+      !Number.isInteger(easyCorrect) || easyCorrect < 0 || easyCorrect > 10 ||
+      !Number.isInteger(mediumCorrect) || mediumCorrect < 0 || mediumCorrect > 10 ||
+      !Number.isInteger(hardCorrect) || hardCorrect < 0 || hardCorrect > 10 ||
+      !Number.isInteger(maxStreak) || maxStreak < 0 || maxStreak > 30 ||
+      !Number.isInteger(totalTimeMs) || totalTimeMs < 0 || totalTimeMs > 3_600_000
+    ) {
+      continue;
+    }
+
+    stmts.push(
+      env.DB.prepare(
+        `INSERT OR IGNORE INTO leaderboard (
+          session_id, player_name, score, raw_correct, total_questions,
+          easy_correct, medium_correct, hard_correct, max_streak, total_time_ms, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')))`
+      ).bind(
+        raw.sessionId,
+        playerName,
+        score,
+        rawCorrect,
+        totalQuestions,
+        easyCorrect,
+        mediumCorrect,
+        hardCorrect,
+        maxStreak,
+        totalTimeMs,
+        createdAt
+      )
+    );
+  }
+
+  if (stmts.length > 0) {
+    await env.DB.batch(stmts);
+  }
+
+  const remote = await env.DB.prepare(
+    `SELECT session_id, player_name, score, raw_correct, total_questions,
+            easy_correct, medium_correct, hard_correct, max_streak, total_time_ms, created_at
+     FROM leaderboard
+     ORDER BY score DESC, total_time_ms ASC, created_at ASC
+     LIMIT 500`
+  ).all<{
+    session_id: string;
+    player_name: string;
+    score: number;
+    raw_correct: number;
+    total_questions: number;
+    easy_correct: number;
+    medium_correct: number;
+    hard_correct: number;
+    max_streak: number;
+    total_time_ms: number;
+    created_at: string;
+  }>();
+
+  return jsonResponse({
+    ok: true,
+    received: stmts.length,
+    remoteEntries: remote.results.map((r) => ({
+      sessionId: r.session_id,
+      playerName: r.player_name,
+      score: r.score,
+      rawCorrect: r.raw_correct,
+      totalQuestions: r.total_questions,
+      easyCorrect: r.easy_correct,
+      mediumCorrect: r.medium_correct,
+      hardCorrect: r.hard_correct,
+      maxStreak: r.max_streak,
+      totalTimeMs: r.total_time_ms,
+      createdAt: r.created_at,
+    })),
+  });
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -627,6 +769,9 @@ export default {
       }
       if (url.pathname === "/api/leaderboard" && request.method === "GET") {
         return handleLeaderboard(request, env);
+      }
+      if (url.pathname === "/api/sync/leaderboard" && request.method === "POST") {
+        return handleLeaderboardSync(request, env);
       }
       if (url.pathname === "/api/practice/questions" && request.method === "GET") {
         return handlePracticeQuestions(request, env);

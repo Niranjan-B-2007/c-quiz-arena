@@ -1,0 +1,5 @@
+{
+  "cloudUrl": "https://c-quiz-arena.your-subdomain.workers.dev",
+  "syncKey": "REPLACE_WITH_YOUR_CLOUDFLARE_SYNC_SECRET",
+  "syncIntervalMs": 10000
+}

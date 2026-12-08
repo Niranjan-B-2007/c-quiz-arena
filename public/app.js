@@ -705,9 +705,37 @@ function setupEvents() {
   });
 }
 
+async function refreshPortableStatus() {
+  try {
+    const health = await apiJson("/api/health");
+    const bar = $("portable-bar");
+    if (!bar) return;
+    if (health.portable) {
+      bar.classList.remove("hidden");
+      const lan = Array.isArray(health.lanUrls) && health.lanUrls.length > 0
+        ? `LAN: ${health.lanUrls[0]}`
+        : `Local: http://localhost:${health.port}`;
+      $("portable-lan-info").textContent = `USB Portable · ${lan}`;
+      const syncStatus = health.sync?.status || "unconfigured";
+      $("portable-sync-info").textContent =
+        syncStatus === "synced"
+          ? "Cloud Sync: Connected (10s)"
+          : syncStatus === "offline"
+            ? "Cloud Sync: Offline (will retry)"
+            : syncStatus === "pending"
+              ? "Cloud Sync: Connecting..."
+              : "Cloud Sync: Local-only";
+    }
+  } catch {
+    // Ignore health polling errors
+  }
+}
+
 (function init() {
   const savedHandle = localStorage.getItem("c_quiz_handle");
   if (savedHandle) $("player-name").value = savedHandle;
   setupEvents();
   loadLeaderboard();
+  refreshPortableStatus();
+  setInterval(refreshPortableStatus, 10000);
 })();

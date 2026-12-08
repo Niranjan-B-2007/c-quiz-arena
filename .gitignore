@@ -13,6 +13,13 @@ wrangler.local.toml
 # Ranked questions & generated ranked SQL must NEVER be committed to public repo
 data/ranked-questions.json
 data/ranked-seed.sql
+data/*.db
+data/*.db-*
+data/.runtime.json
+
+# Portable pendrive build & sync secret config must NEVER be committed
+pendrive-release/
+sync-config.json
 
 # OS / temp artifacts
 .DS_Store

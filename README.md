@@ -43,3 +43,14 @@ A fast, mobile-friendly **C Programming Quiz Arena** built on **Cloudflare Worke
 ```bash
 npm test
 ```
+
+## Portable Windows x64 Pendrive Edition
+
+Build a self-contained USB folder (`pendrive-release/`) bundling portable Node.js x64, all assets, `START.bat`, `STOP.bat`, and SQLite (`PRAGMA synchronous = FULL`) with automatic 10-second two-way sync to Cloudflare D1:
+
+```bash
+npm run build:pendrive
+```
+
+Copy `pendrive-release/` to your USB drive, double-click `START.bat` to play (locally or over LAN), and double-click `STOP.bat` before ejecting. See `sync-config.example.json` for sync configuration format (the real `sync-config.json` and `SYNC_SECRET` stay gitignored).
+

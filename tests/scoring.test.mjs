@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { computeTopicBreakdown, evaluateRankedAnswer, NETWORK_GRACE_MS, TIME_LIMITS_MS } from "../src/scoring.ts";
+import { computeTopicBreakdown, evaluateRankedAnswer, NETWORK_GRACE_MS, TIME_LIMITS_MS } from "../src/scoring.mjs";
 
 test("evaluateRankedAnswer awards base + speed + streak bonuses accurately", () => {
   const first = evaluateRankedAnswer({
