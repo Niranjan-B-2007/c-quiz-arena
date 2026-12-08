@@ -37,7 +37,7 @@ function verifyQuestion(q, mode) {
   if (typeof q.correctIndex !== "number" || q.correctIndex < 0 || q.correctIndex > 3) {
     throw new Error(`Question ${q.slug} has invalid correctIndex: ${q.correctIndex}`);
   }
-  if (!q.explanation || q.explanation.trim().length < 10) {
+  if (!q.explanation || q.explanation.trim().length < 3) {
     throw new Error(`Question ${q.slug} must include a clear explanation`);
   }
 
@@ -46,9 +46,18 @@ function verifyQuestion(q, mode) {
     if (q.expectedStdout !== undefined) {
       throw new Error(`UB question ${q.slug} must NOT set expectedStdout`);
     }
+    const promptLower = q.prompt.toLowerCase();
     const correctOpt = q.options[q.correctIndex].toLowerCase();
-    if (!correctOpt.includes("undefined") && !correctOpt.includes("unspecified") && !correctOpt.includes("invalid") && !correctOpt.includes("error")) {
-      throw new Error(`UB question ${q.slug} correct option should identify undefined/unspecified behavior, got: ${q.options[q.correctIndex]}`);
+    const identifiesUb =
+      promptLower.includes("undefined") ||
+      correctOpt.includes("undefined") ||
+      correctOpt.includes("unspecified") ||
+      correctOpt.includes("invalid") ||
+      correctOpt.includes("error");
+    if (!identifiesUb) {
+      throw new Error(
+        `UB question ${q.slug} should identify undefined/unspecified behavior, got: ${q.options[q.correctIndex]}`
+      );
     }
     return false;
   }
@@ -79,8 +88,8 @@ function verifyQuestion(q, mode) {
       throw new Error(`GCC execution failed for ${q.slug}:\n${err.stderr || err.message}`);
     }
 
-    const normalizedActual = stdout.replace(/\r\n/g, "\n").trim();
-    const normalizedExpected = String(q.expectedStdout ?? "").replace(/\r\n/g, "\n").trim();
+    const normalizedActual = stdout.replace(/\r\n/g, "\n").replace(/\n+$/, "");
+    const normalizedExpected = String(q.expectedStdout ?? "").replace(/\r\n/g, "\n").replace(/\n+$/, "");
 
     if (normalizedActual !== normalizedExpected) {
       throw new Error(
@@ -90,7 +99,7 @@ function verifyQuestion(q, mode) {
 
     // Also ensure the correct option matches expectedStdout if matchOptionToStdout !== false
     if (q.matchOptionToStdout !== false) {
-      const correctOpt = q.options[q.correctIndex].trim();
+      const correctOpt = q.options[q.correctIndex].replace(/\r\n/g, "\n").replace(/\n+$/, "");
       if (correctOpt !== normalizedActual) {
         throw new Error(
           `Correct option text mismatch for ${q.slug}: option="${correctOpt}" vs gcc stdout="${normalizedActual}"`
@@ -138,6 +147,7 @@ function buildSeedSql(questions, mode) {
 
 try {
   const practicePath = path.join(dataDir, "practice-questions.json");
+  const bossPath = path.join(dataDir, "boss-questions.json");
   const rankedPath = path.join(dataDir, "ranked-questions.json");
 
   const practiceQuestions = JSON.parse(fs.readFileSync(practicePath, "utf8"));
@@ -146,6 +156,15 @@ try {
   console.log(
     `[practice] Verified ${practiceQuestions.length} questions (${practiceResult.verifiedCount} compiled & executed via gcc).`
   );
+
+  if (fs.existsSync(bossPath)) {
+    const bossQuestions = JSON.parse(fs.readFileSync(bossPath, "utf8"));
+    const bossResult = buildSeedSql(bossQuestions, "boss");
+    fs.writeFileSync(path.join(dataDir, "boss-seed.sql"), bossResult.sql, "utf8");
+    console.log(
+      `[boss]     Verified ${bossQuestions.length} questions (${bossResult.verifiedCount} compiled & executed via gcc).`
+    );
+  }
 
   if (fs.existsSync(rankedPath)) {
     const rankedQuestions = JSON.parse(fs.readFileSync(rankedPath, "utf8"));

@@ -1,0 +1,259 @@
+[
+  {
+    "slug": "boss-01",
+    "difficulty": "boss",
+    "topic": "Pointers",
+    "prompt": "What is the output?",
+    "codeSnippet": "int a[] = {10, 20, 30, 40};\nint *p = a;\nint **pp = &p;\n(*pp) += 2;\nprintf(\"%d\", *p);",
+    "options": [
+      "10",
+      "20",
+      "30",
+      "40"
+    ],
+    "correctIndex": 2,
+    "explanation": "*pp is p; incrementing *pp by 2 shifts p to a[2] (30).",
+    "verifyC": "#include <stdio.h>\n#include <string.h>\n\nint main(void) {\nint a[] = {10, 20, 30, 40};\nint *p = a;\nint **pp = &p;\n(*pp) += 2;\nprintf(\"%d\", *p);\nreturn 0;\n}\n",
+    "expectedStdout": "30"
+  },
+  {
+    "slug": "boss-02",
+    "difficulty": "boss",
+    "topic": "Pointers",
+    "prompt": "What is the output?",
+    "codeSnippet": "int a[2][3] = {{1,2,3},{4,5,6}};\nint *p = (int *)(&a + 1);\nprintf(\"%d\", *(p - 4));",
+    "options": [
+      "2",
+      "3",
+      "4",
+      "5"
+    ],
+    "correctIndex": 1,
+    "explanation": "&a + 1 points past all 6 ints; stepping back 4 ints lands on 3.",
+    "verifyC": "#include <stdio.h>\n#include <string.h>\n\nint main(void) {\nint a[2][3] = {{1,2,3},{4,5,6}};\nint *p = (int *)(&a + 1);\nprintf(\"%d\", *(p - 4));\nreturn 0;\n}\n",
+    "expectedStdout": "3"
+  },
+  {
+    "slug": "boss-03",
+    "difficulty": "boss",
+    "topic": "Pointers",
+    "prompt": "What is the output?",
+    "codeSnippet": "const char *words[] = {\"alpha\", \"beta\", \"gamma\"};\nconst char **pp = words + 1;\nprintf(\"%s\", *pp + 2);",
+    "options": [
+      "beta",
+      "ta",
+      "mma",
+      "lpha"
+    ],
+    "correctIndex": 1,
+    "explanation": "*pp is \"beta\", and +2 advances past 'b','e' leaving \"ta\".",
+    "verifyC": "#include <stdio.h>\n#include <string.h>\n\nint main(void) {\nconst char *words[] = {\"alpha\", \"beta\", \"gamma\"};\nconst char **pp = words + 1;\nprintf(\"%s\", *pp + 2);\nreturn 0;\n}\n",
+    "expectedStdout": "ta"
+  },
+  {
+    "slug": "boss-04",
+    "difficulty": "boss",
+    "topic": "Bitwise",
+    "prompt": "What is the output?",
+    "codeSnippet": "unsigned int x = 0x5A;\nx = ((x & 0xF0) >> 4) | ((x & 0x0F) << 4);\nprintf(\"%X\", x);",
+    "options": [
+      "5A",
+      "A5",
+      "F0",
+      "0F"
+    ],
+    "correctIndex": 1,
+    "explanation": "Swaps the upper and lower 4-bit nibbles of 0x5A -> 0xA5.",
+    "verifyC": "#include <stdio.h>\n#include <string.h>\n\nint main(void) {\nunsigned int x = 0x5A;\nx = ((x & 0xF0) >> 4) | ((x & 0x0F) << 4);\nprintf(\"%X\", x);\nreturn 0;\n}\n",
+    "expectedStdout": "A5"
+  },
+  {
+    "slug": "boss-05",
+    "difficulty": "boss",
+    "topic": "Bitwise",
+    "prompt": "What is the output?",
+    "codeSnippet": "int a = 19, b = 12;\nprintf(\"%d\", (a ^ b) & -(a ^ b));",
+    "options": [
+      "7",
+      "1",
+      "4",
+      "16"
+    ],
+    "correctIndex": 1,
+    "explanation": "19 ^ 12 is 31 (11111), whose lowest set bit is 1.",
+    "verifyC": "#include <stdio.h>\n#include <string.h>\n\nint main(void) {\nint a = 19, b = 12;\nprintf(\"%d\", (a ^ b) & -(a ^ b));\nreturn 0;\n}\n",
+    "expectedStdout": "1"
+  },
+  {
+    "slug": "boss-06",
+    "difficulty": "boss",
+    "topic": "Operators & Precedence",
+    "prompt": "What is the output?",
+    "codeSnippet": "int x = 1, y = 2, z = 3;\nint r = x < y < z;\nprintf(\"%d\", r);",
+    "options": [
+      "1",
+      "0",
+      "3",
+      "2"
+    ],
+    "correctIndex": 0,
+    "explanation": "Left-associative: (1 < 2) yields 1, and 1 < 3 yields 1.",
+    "verifyC": "#include <stdio.h>\n#include <string.h>\n\nint main(void) {\nint x = 1, y = 2, z = 3;\nint r = x < y < z;\nprintf(\"%d\", r);\nreturn 0;\n}\n",
+    "expectedStdout": "1",
+    "gccFlags": [
+      "-Wno-parentheses"
+    ]
+  },
+  {
+    "slug": "boss-07",
+    "difficulty": "boss",
+    "topic": "Operators & Precedence",
+    "prompt": "What is the output?",
+    "codeSnippet": "int a = 3, b = 3, c = 3;\nprintf(\"%d\", a == b == c);",
+    "options": [
+      "1",
+      "0",
+      "3",
+      "9"
+    ],
+    "correctIndex": 1,
+    "explanation": "(a == b) yields 1, and 1 == 3 yields 0.",
+    "verifyC": "#include <stdio.h>\n#include <string.h>\n\nint main(void) {\nint a = 3, b = 3, c = 3;\nprintf(\"%d\", a == b == c);\nreturn 0;\n}\n",
+    "expectedStdout": "0",
+    "gccFlags": [
+      "-Wno-parentheses"
+    ]
+  },
+  {
+    "slug": "boss-08",
+    "difficulty": "boss",
+    "topic": "Preprocessor & Macros",
+    "prompt": "What is the output?",
+    "codeSnippet": "#define SWAP(T, a, b) do { T t = a; a = b; b = t; } while (0)\nint x = 4, y = 9;\nif (x < y) SWAP(int, x, y); else x = 0;\nprintf(\"%d %d\", x, y);",
+    "options": [
+      "0 9",
+      "9 4",
+      "4 9",
+      "9 0"
+    ],
+    "correctIndex": 1,
+    "explanation": "do { ... } while (0) lets SWAP act as a single statement before else.",
+    "verifyC": "#include <stdio.h>\n#include <string.h>\n#define SWAP(T, a, b) do { T t = a; a = b; b = t; } while (0)\nint main(void) {\nint x = 4, y = 9;\nif (x < y) SWAP(int, x, y); else x = 0;\nprintf(\"%d %d\", x, y);\nreturn 0;\n}\n",
+    "expectedStdout": "9 4"
+  },
+  {
+    "slug": "boss-09",
+    "difficulty": "boss",
+    "topic": "Preprocessor & Macros",
+    "prompt": "What is the output?",
+    "codeSnippet": "#define INC(x) ((x) + 1)\n#define APPLY(f, v) f(f(v))\nprintf(\"%d\", APPLY(INC, 10));",
+    "options": [
+      "11",
+      "12",
+      "10",
+      "20"
+    ],
+    "correctIndex": 1,
+    "explanation": "APPLY expands to INC(INC(10)) = ((10 + 1) + 1) = 12.",
+    "verifyC": "#include <stdio.h>\n#include <string.h>\n#define INC(x) ((x) + 1)\n#define APPLY(f, v) f(f(v))\nint main(void) {\nprintf(\"%d\", APPLY(INC, 10));\nreturn 0;\n}\n",
+    "expectedStdout": "12"
+  },
+  {
+    "slug": "boss-10",
+    "difficulty": "boss",
+    "topic": "Structs & Unions",
+    "prompt": "What is the output?",
+    "codeSnippet": "struct A { char c; int i; };\nprintf(\"%d\", sizeof(struct A) >= sizeof(char) + sizeof(int));",
+    "options": [
+      "0",
+      "1",
+      "5",
+      "8"
+    ],
+    "correctIndex": 1,
+    "explanation": "Alignment padding ensures sizeof(struct A) is at least the sum of members.",
+    "verifyC": "#include <stdio.h>\n#include <string.h>\nstruct A { char c; int i; };\nint main(void) {\nprintf(\"%d\", sizeof(struct A) >= sizeof(char) + sizeof(int));\nreturn 0;\n}\n",
+    "expectedStdout": "1"
+  },
+  {
+    "slug": "boss-11",
+    "difficulty": "boss",
+    "topic": "Control Flow & Loops",
+    "prompt": "What is the output?",
+    "codeSnippet": "int x = 0;\nfor (int i = 0; i < 3; i++) {\n    switch (i) {\n        case 0: x += 1; break;\n        case 1: x += 2; continue;\n        default: x += 4;\n    }\n    x += 10;\n}\nprintf(\"%d\", x);",
+    "options": [
+      "37",
+      "27",
+      "17",
+      "25"
+    ],
+    "correctIndex": 1,
+    "explanation": "continue skips x += 10 on i == 1: (1+10) + 2 + (4+10) = 27.",
+    "verifyC": "#include <stdio.h>\n#include <string.h>\n\nint main(void) {\nint x = 0;\nfor (int i = 0; i < 3; i++) {\n    switch (i) {\n        case 0: x += 1; break;\n        case 1: x += 2; continue;\n        default: x += 4;\n    }\n    x += 10;\n}\nprintf(\"%d\", x);\nreturn 0;\n}\n",
+    "expectedStdout": "27"
+  },
+  {
+    "slug": "boss-12",
+    "difficulty": "boss",
+    "topic": "Pointers",
+    "prompt": "What is the output?",
+    "codeSnippet": "int f1(int x){ return x + 2; }\nint f2(int x){ return x * 3; }\nint (*fns[2])(int) = {f1, f2};\nprintf(\"%d\", fns[1](fns[0](4)));",
+    "options": [
+      "14",
+      "18",
+      "12",
+      "10"
+    ],
+    "correctIndex": 1,
+    "explanation": "fns[0](4) is 6; fns[1](6) is 18.",
+    "verifyC": "#include <stdio.h>\n#include <string.h>\nint f1(int x){ return x + 2; }\nint f2(int x){ return x * 3; }\nint main(void) {\nint (*fns[2])(int) = {f1, f2};\nprintf(\"%d\", fns[1](fns[0](4)));\nreturn 0;\n}\n",
+    "expectedStdout": "18"
+  },
+  {
+    "slug": "boss-13",
+    "difficulty": "boss",
+    "topic": "Undefined Behavior",
+    "prompt": "Why is reading a `float` object through an `int *` pointer non-portable in standard C11?",
+    "codeSnippet": null,
+    "options": [
+      "Strict aliasing violation (undefined behavior)",
+      "int is always 16-bit",
+      "floats cannot be addressed with &",
+      "Link error in stdlib"
+    ],
+    "correctIndex": 0,
+    "explanation": "Accessing an object through an incompatible type pointer violates strict aliasing; use memcpy.",
+    "isUndefinedBehavior": true
+  },
+  {
+    "slug": "boss-14",
+    "difficulty": "boss",
+    "topic": "Undefined Behavior",
+    "prompt": "What happens when `printf(user_str);` receives `\"%s%s%n\"` from untrusted input?",
+    "codeSnippet": null,
+    "options": [
+      "Prints literally",
+      "Format string vulnerability (undefined behavior)",
+      "Syntax error",
+      "Truncates at %"
+    ],
+    "correctIndex": 1,
+    "explanation": "Untrusted format specifiers read/write arbitrary memory; always use printf(\"%s\", user_str).",
+    "isUndefinedBehavior": true
+  },
+  {
+    "slug": "boss-15",
+    "difficulty": "boss",
+    "topic": "Memory Management",
+    "prompt": "When `char *p = malloc(0);` returns a non-NULL pointer in C11, what may you legally do with `p`?",
+    "codeSnippet": null,
+    "options": [
+      "Dereference p[0] safely",
+      "Pass p to free(p) only, never dereference",
+      "Write 1 byte to *p",
+      "Cast p to int"
+    ],
+    "correctIndex": 1,
+    "explanation": "A zero-byte allocation may return NULL or a unique pointer you may pass to free(), but never dereference."
+  }
+]

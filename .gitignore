@@ -20,6 +20,7 @@ data/.runtime.json
 # Portable pendrive build & sync secret config must NEVER be committed
 pendrive-release/
 sync-config.json
+brag-output/
 
 # OS / temp artifacts
 .DS_Store

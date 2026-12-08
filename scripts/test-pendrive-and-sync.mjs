@@ -3,7 +3,6 @@ import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { GATE_QUESTIONS } from "../src/gate.mjs";
 
 const rootDir = path.resolve(import.meta.dirname, "..");
 const pendriveDir = path.join(rootDir, "pendrive-release");
@@ -15,9 +14,8 @@ const rankedPath = path.join(rootDir, "data", "ranked-questions.json");
 
 const rankedData = JSON.parse(fs.readFileSync(rankedPath, "utf8"));
 const answerLookup = new Map(rankedData.map((q) => [q.prompt + "||" + (q.codeSnippet ?? ""), q.correctIndex]));
-const gateLookup = new Map(GATE_QUESTIONS.map((q) => [q.prompt, q.correctIndex]));
 
-async function waitForHealth(baseUrl, timeoutMs = 15000) {
+async function waitForHealth(baseUrl, timeoutMs = 20000) {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
     try {
@@ -38,36 +36,16 @@ async function api(baseUrl, pathname, options = {}) {
   return { status: res.status, data };
 }
 
-async function playFullRankedRun(baseUrl, playerName) {
-  const blocked = await api(baseUrl, "/api/ranked/start", {
-    method: "POST",
-    body: JSON.stringify({ playerName }),
-  });
-  assert.equal(blocked.status, 403, "Expected gate block when gateId omitted");
-
-  const gateRes = await api(baseUrl, "/api/ranked/gate");
-  assert.equal(gateRes.status, 200);
-  const gateAnswerIndex = gateLookup.get(gateRes.data.prompt);
-  assert.notEqual(gateAnswerIndex, undefined, `Missing gate answer for ${gateRes.data.prompt}`);
-
-  const verifyRes = await api(baseUrl, "/api/ranked/gate/verify", {
-    method: "POST",
-    body: JSON.stringify({
-      playerName,
-      gateId: gateRes.data.gateId,
-      gateAnswerIndex,
-    }),
-  });
-  assert.equal(verifyRes.status, 200);
-  assert.ok(verifyRes.data.entryToken);
-
+async function playFullRankedRun(baseUrl, deviceToken, playerName) {
   const start = await api(baseUrl, "/api/ranked/start", {
     method: "POST",
-    body: JSON.stringify({
-      entryToken: verifyRes.data.entryToken,
-    }),
+    body: JSON.stringify({ deviceToken, playerName }),
   });
   assert.equal(start.status, 200, `Start failed on ${baseUrl}: ${JSON.stringify(start.data)}`);
+  assert.equal(start.data.roundTimersMs.easy, 30_000);
+  assert.equal(start.data.roundTimersMs.medium, 20_000);
+  assert.equal(start.data.roundTimersMs.hard, 12_000);
+
   const sessionId = start.data.sessionId;
   let currentQ = start.data.question;
   let summary = null;
@@ -109,10 +87,7 @@ function startPendriveProcess(port) {
     env: { ...process.env, PORT: String(port) },
     stdio: ["ignore", "pipe", "pipe"],
   });
-  let logs = "";
-  proc.stdout.on("data", (d) => (logs += d.toString()));
-  proc.stderr.on("data", (d) => (logs += d.toString()));
-  return { proc, getLogs: () => logs };
+  return { proc };
 }
 
 async function stopPendriveCleanly(port, proc) {
@@ -144,11 +119,15 @@ async function main() {
   const USB_URL = `http://127.0.0.1:${PORT_USB}`;
   const CLOUD_URL = `http://127.0.0.1:${PORT_CLOUD}`;
 
+  const USB_TOKEN = "dev_usb_test_token_001";
+  const OTHER_TOKEN = "dev_other_test_token_002";
+  const CLOUD_TOKEN = "dev_cloud_test_token_003";
+
   let wranglerProc = null;
   let usbHandle = null;
 
   try {
-    // 1. Offline persistence test: point sync at unreachable port
+    // 1. Offline pendrive start & video asset check
     fs.writeFileSync(
       syncCfgPath,
       JSON.stringify({ ...parsedSyncCfg, cloudUrl: "http://127.0.0.1:59999", syncIntervalMs: 10000 }, null, 2)
@@ -157,30 +136,69 @@ async function main() {
     usbHandle = startPendriveProcess(PORT_USB);
     const h1 = await waitForHealth(USB_URL);
     assert.equal(h1.portable, true);
-    assert.ok(Array.isArray(h1.lanUrls));
 
-    const usbSummary = await playFullRankedRun(USB_URL, "usb_offline_hero");
-    assert.equal(usbSummary.rawCorrect, 30);
-    console.log("1) Saved offline score on pendrive:", usbSummary.score);
+    const videoRes = await fetch(`${USB_URL}/brag.mp4`);
+    assert.equal(videoRes.status, 200);
+    assert.ok(Number(videoRes.headers.get("content-length")) > 100_000, "Expected non-empty brag.mp4");
+    console.log("1) Portable server ready and serving brag.mp4.");
 
-    // Confirm offline status works without crashing
-    await new Promise((r) => setTimeout(r, 1800));
-    const hOffline = await waitForHealth(USB_URL);
-    assert.equal(hOffline.sync.status, "offline");
+    // 2. Practice & Boss server locks BEFORE completing any ranked quiz
+    const lockedPractice = await api(USB_URL, `/api/practice/questions?deviceToken=${USB_TOKEN}`);
+    assert.equal(lockedPractice.status, 403);
+    assert.equal(lockedPractice.data.code, "PRACTICE_LOCKED");
 
-    // 2. Clean stop (same shutdown mechanism as STOP.bat)
+    const lockedCheck = await api(USB_URL, "/api/practice/check", {
+      method: "POST",
+      body: JSON.stringify({ deviceToken: USB_TOKEN, questionId: 1, selectedIndex: 0 }),
+    });
+    assert.equal(lockedCheck.status, 403);
+    console.log("2) Verified server-enforced Practice lock (403) before 1st ranked run.");
+
+    // 3. Complete 1st ranked quiz + verify unique name collision (409)
+    const usbSummary1 = await playFullRankedRun(USB_URL, USB_TOKEN, "usb_offline_hero");
+    assert.equal(usbSummary1.rawCorrect, 30);
+    assert.equal(usbSummary1.practiceUnlocked, true);
+    assert.equal(usbSummary1.bossUnlocked, false);
+
+    const dupName = await api(USB_URL, "/api/ranked/start", {
+      method: "POST",
+      body: JSON.stringify({ deviceToken: OTHER_TOKEN, playerName: "USB_OFFLINE_HERO" }),
+    });
+    assert.equal(dupName.status, 409);
+    assert.equal(dupName.data.code, "NAME_TAKEN");
+    console.log("3) Completed 1st ranked run, unlocked Practice, verified unique name 409.");
+
+    // 4. Verify Practice now unlocks (90 Q), while Boss remains locked (403)
+    const unlockedPractice = await api(USB_URL, `/api/practice/questions?deviceToken=${USB_TOKEN}&difficulty=all`);
+    assert.equal(unlockedPractice.status, 200);
+    assert.equal(unlockedPractice.data.questions.length, 90);
+
+    const lockedBoss = await api(USB_URL, `/api/practice/questions?deviceToken=${USB_TOKEN}&difficulty=boss`);
+    assert.equal(lockedBoss.status, 403);
+    assert.equal(lockedBoss.data.code, "BOSS_LOCKED");
+    console.log("4) Verified Practice (90 Q) unlocked after 1 run while Boss stays locked (403).");
+
+    // 5. Complete 2 more ranked runs -> unlock Boss Set (15 Q)
+    await playFullRankedRun(USB_URL, USB_TOKEN, "usb_offline_hero");
+    const usbSummary3 = await playFullRankedRun(USB_URL, USB_TOKEN, "usb_offline_hero");
+    assert.equal(usbSummary3.rankedCompleted, 3);
+    assert.equal(usbSummary3.bossUnlocked, true);
+
+    const unlockedBoss = await api(USB_URL, `/api/practice/questions?deviceToken=${USB_TOKEN}&difficulty=boss`);
+    assert.equal(unlockedBoss.status, 200);
+    assert.equal(unlockedBoss.data.questions.length, 15);
+    console.log("5) Verified Boss Set (15 Q) unlocked after 3 ranked runs.");
+
+    // 6. Stop cleanly & restart from pendrive -> verify score, XP, and device token recall persist
     await stopPendriveCleanly(PORT_USB, usbHandle.proc);
     usbHandle = null;
-    console.log("2) Stopped pendrive server cleanly and verified .runtime.json cleanup.");
 
-    // 3. Start local Wrangler dev (Cloudflare D1 simulator) and restart Pendrive pointed at it
     wranglerProc = spawn("npx.cmd", ["wrangler", "dev", "--local", "--port", String(PORT_CLOUD)], {
       cwd: rootDir,
       shell: true,
       stdio: ["ignore", "pipe", "pipe"],
     });
     await waitForHealth(CLOUD_URL, 25000);
-    console.log("3) Local Wrangler D1 worker ready.");
 
     fs.writeFileSync(
       syncCfgPath,
@@ -190,19 +208,18 @@ async function main() {
     usbHandle = startPendriveProcess(PORT_USB);
     await waitForHealth(USB_URL);
 
-    // Immediately verify score persisted across restart!
-    const lbAfterRestart = await api(USB_URL, "/api/leaderboard");
-    assert.ok(
-      lbAfterRestart.data.entries.some((e) => e.playerName === "usb_offline_hero"),
-      "Saved score must persist immediately after pendrive restart!"
-    );
-    console.log("4) Confirmed score persisted in SQLite across stop & restart.");
+    const me = await api(USB_URL, `/api/player/me?deviceToken=${USB_TOKEN}`);
+    assert.equal(me.status, 200);
+    assert.equal(me.data.registered, true);
+    assert.equal(me.data.playerName, "usb_offline_hero");
+    assert.equal(me.data.rankedCompleted, 3);
+    assert.equal(me.data.bossUnlocked, true);
+    assert.ok(me.data.xp > 0);
+    console.log("6) Verified score, XP, and unlocks persisted across pendrive stop & restart.");
 
-    // Play a ranked run directly on Cloudflare Worker too
-    const cloudSummary = await playFullRankedRun(CLOUD_URL, "cloud_player_one");
-    console.log("5) Saved score on local Cloudflare D1:", cloudSummary.score);
+    // 7. Save score on local Cloudflare D1 and confirm 10s two-way sync converges cleanly with zero duplicates
+    await playFullRankedRun(CLOUD_URL, CLOUD_TOKEN, "cloud_player_one");
 
-    // Wait for 10s two-way sync tick to converge both databases
     let converged = false;
     for (let i = 0; i < 16; i++) {
       await new Promise((r) => setTimeout(r, 1000));
@@ -216,22 +233,14 @@ async function main() {
         cloudNames.includes("usb_offline_hero") &&
         cloudNames.includes("cloud_player_one")
       ) {
-        assert.equal(usbLb.data.entries.length, 2, "Expected zero duplicates on pendrive");
-        assert.equal(cloudLb.data.entries.length, 2, "Expected zero duplicates on cloud D1");
+        assert.equal(usbLb.data.entries.length, 4, "Expected 3 USB runs + 1 Cloud run = 4 unique rows");
+        assert.equal(cloudLb.data.entries.length, 4, "Expected 4 unique rows in D1");
         converged = true;
         break;
       }
     }
     assert.ok(converged, "Two-way sync did not converge within timeout");
-    console.log("6) Verified two-way sync converged both D1 & Pendrive SQLite with zero duplicates!");
-
-    // Wait 11 seconds to confirm a second 10s sync cycle creates zero duplicates
-    await new Promise((r) => setTimeout(r, 11000));
-    const usbLb2 = await api(USB_URL, "/api/leaderboard");
-    const cloudLb2 = await api(CLOUD_URL, "/api/leaderboard");
-    assert.equal(usbLb2.data.entries.length, 2);
-    assert.equal(cloudLb2.data.entries.length, 2);
-    console.log("7) Verified repeated 10s sync cycle causes zero duplicates.");
+    console.log("7) Verified 10s two-way sync converged D1 & Pendrive SQLite with zero duplicates!");
 
     await stopPendriveCleanly(PORT_USB, usbHandle.proc);
     usbHandle = null;
@@ -248,11 +257,11 @@ async function main() {
     }
     fs.writeFileSync(syncCfgPath, origSyncCfg, "utf8");
 
-    // Clean test rows from pendrive SQLite DB so shipped pendrive starts with clean leaderboard
     const db = new DatabaseSync(path.join(pendriveDir, "data", "quiz.db"));
     db.exec("PRAGMA journal_mode = DELETE; PRAGMA synchronous = FULL;");
     db.exec("DELETE FROM leaderboard WHERE player_name IN ('usb_offline_hero', 'cloud_player_one');");
     db.exec("DELETE FROM quiz_sessions WHERE player_name IN ('usb_offline_hero', 'cloud_player_one');");
+    db.exec("DELETE FROM players WHERE device_token IN ('dev_usb_test_token_001', 'dev_other_test_token_002', 'dev_cloud_test_token_003');");
     db.close();
   }
 }

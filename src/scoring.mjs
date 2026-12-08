@@ -3,9 +3,9 @@ export const QUESTIONS_PER_ROUND = 10;
 export const TOTAL_RANKED_QUESTIONS = QUESTIONS_PER_ROUND * ROUND_ORDER.length;
 
 export const TIME_LIMITS_MS = {
-  easy: 20_000,
-  medium: 15_000,
-  hard: 10_000,
+  easy: 30_000,
+  medium: 20_000,
+  hard: 12_000,
 };
 
 export const NETWORK_GRACE_MS = 1_500;
@@ -19,6 +19,16 @@ export const BASE_POINTS = {
 export const MAX_SPEED_BONUS = 50;
 export const STREAK_STEP_BONUS = 15;
 export const MAX_STREAK_BONUS = 150;
+
+export const BADGE_CATALOG = [
+  { id: "first_compile", title: "First Compile", desc: "Finished 1 ranked quiz" },
+  { id: "practice_unlocked", title: "Practice Key", desc: "Unlocked Untimed Practice" },
+  { id: "boss_challenger", title: "Boss Challenger", desc: "Completed 3 ranked quizzes & unlocked Boss Set" },
+  { id: "streak_master", title: "Hot Streak", desc: "Reached an 8+ answer streak" },
+  { id: "zero_timeouts", title: "Zero Timeouts", desc: "Answered all 30 questions before time ran out" },
+  { id: "speed_runner", title: "Speed Runner", desc: "20+ correct in under 180s total time" },
+  { id: "c11_centurion", title: "C11 Centurion", desc: "Scored 25/30 or higher in a ranked run" },
+];
 
 /**
  * Evaluates a single ranked answer using server-measured elapsed time.
@@ -98,4 +108,43 @@ export function computeTopicBreakdown(records) {
       accuracyPct: total > 0 ? Math.round((correct / total) * 100) : 0,
     }))
     .sort((a, b) => a.accuracyPct - b.accuracyPct || b.total - a.total || a.topic.localeCompare(b.topic));
+}
+
+export function computeRankedXp({ rawCorrect, maxStreak, isFirstCompletion }) {
+  return 50 + rawCorrect * 10 + maxStreak * 5 + (isFirstCompletion ? 50 : 0);
+}
+
+export function evaluateUnlockedBadges({
+  existingBadgeIds,
+  rankedCompleted,
+  rawCorrect,
+  maxStreak,
+  totalTimeMs,
+  timeouts,
+}) {
+  const owned = new Set(existingBadgeIds || []);
+  const newlyUnlocked = [];
+
+  const grant = (id) => {
+    if (!owned.has(id)) {
+      owned.add(id);
+      const meta = BADGE_CATALOG.find((b) => b.id === id);
+      if (meta) newlyUnlocked.push(meta);
+    }
+  };
+
+  if (rankedCompleted >= 1) {
+    grant("first_compile");
+    grant("practice_unlocked");
+  }
+  if (rankedCompleted >= 3) grant("boss_challenger");
+  if (maxStreak >= 8) grant("streak_master");
+  if (timeouts === 0) grant("zero_timeouts");
+  if (rawCorrect >= 20 && totalTimeMs < 180_000) grant("speed_runner");
+  if (rawCorrect >= 25) grant("c11_centurion");
+
+  return {
+    allBadgeIds: Array.from(owned),
+    newlyUnlocked,
+  };
 }

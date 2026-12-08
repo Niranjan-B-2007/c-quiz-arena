@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { GATE_QUESTIONS } from "../src/gate.mjs";
 
 const BASE = process.env.BASE_URL || "http://127.0.0.1:8787";
 const rootDir = path.resolve(import.meta.dirname, "..");
@@ -10,11 +9,10 @@ const rankedData = JSON.parse(
   fs.readFileSync(path.join(rootDir, "data", "ranked-questions.json"), "utf8")
 );
 const answerLookup = new Map(rankedData.map((q) => [q.prompt + "||" + (q.codeSnippet ?? ""), q.correctIndex]));
-const gateLookup = new Map(GATE_QUESTIONS.map((q) => [q.prompt, q.correctIndex]));
 
 async function api(pathname, options = {}) {
   const res = await fetch(`${BASE}${pathname}`, {
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...(options.headers || {}) },
     ...options,
   });
   const data = await res.json();
@@ -27,43 +25,31 @@ async function run() {
   assert.equal(health.data.ok, true);
   console.log("Health check passed:", health.data.questions);
 
-  const blocked = await api("/api/ranked/start", {
-    method: "POST",
-    body: JSON.stringify({ playerName: "e2e_tester" }),
-  });
-  assert.equal(blocked.status, 403);
+  const deviceToken = `e2e_token_${Date.now()}`;
+  const playerName = `e2e_${Date.now()}`.slice(0, 20);
 
-  const g1 = await api("/api/ranked/gate");
-  assert.equal(g1.status, 200);
-  const g1Correct = gateLookup.get(g1.data.prompt);
-  assert.notEqual(g1Correct, undefined);
-
-  const wrongGate = await api("/api/ranked/start", {
-    method: "POST",
-    body: JSON.stringify({
-      playerName: "e2e_tester",
-      gateId: g1.data.gateId,
-      gateAnswerIndex: (g1Correct + 1) % 4,
-    }),
-  });
-  assert.equal(wrongGate.status, 403);
-
-  const g2 = await api("/api/ranked/gate");
-  assert.equal(g2.status, 200);
-  const g2Correct = gateLookup.get(g2.data.prompt);
+  const lockedPrac = await api(`/api/practice/questions?deviceToken=${deviceToken}&difficulty=easy`);
+  assert.equal(lockedPrac.status, 403);
+  assert.equal(lockedPrac.data.code, "PRACTICE_LOCKED");
 
   const start = await api("/api/ranked/start", {
     method: "POST",
-    body: JSON.stringify({
-      playerName: "e2e_tester",
-      gateId: g2.data.gateId,
-      gateAnswerIndex: g2Correct,
-    }),
+    body: JSON.stringify({ deviceToken, playerName }),
   });
   assert.equal(start.status, 200);
   assert.equal(start.data.totalQuestions, 30);
+  assert.equal(start.data.roundTimersMs.easy, 30_000);
+  assert.equal(start.data.roundTimersMs.medium, 20_000);
+  assert.equal(start.data.roundTimersMs.hard, 12_000);
   assert.equal(start.data.question.correctIndex, undefined, "correctIndex must never leak to client");
   assert.equal(start.data.question.explanation, undefined, "explanation must never leak to client");
+
+  const dupName = await api("/api/ranked/start", {
+    method: "POST",
+    body: JSON.stringify({ deviceToken: `${deviceToken}_other`, playerName: playerName.toUpperCase() }),
+  });
+  assert.equal(dupName.status, 409);
+  assert.equal(dupName.data.code, "NAME_TAKEN");
 
   const sessionId = start.data.sessionId;
   let currentQ = start.data.question;
@@ -123,16 +109,20 @@ async function run() {
 
   const lb = await api("/api/leaderboard");
   assert.equal(lb.status, 200);
-  assert.ok(lb.data.entries.some((e) => e.playerName === "e2e_tester"));
+  assert.ok(lb.data.entries.some((e) => e.playerName === playerName));
 
-  const prac = await api("/api/practice/questions?difficulty=easy");
+  const prac = await api(`/api/practice/questions?deviceToken=${deviceToken}&difficulty=easy`);
   assert.equal(prac.status, 200);
-  assert.equal(prac.data.questions.length, 10);
+  assert.equal(prac.data.questions.length, 30);
   assert.equal(prac.data.questions[0].correctIndex, undefined);
+
+  const lockedBoss = await api(`/api/practice/questions?deviceToken=${deviceToken}&difficulty=boss`);
+  assert.equal(lockedBoss.status, 403);
+  assert.equal(lockedBoss.data.code, "BOSS_LOCKED");
 
   const check = await api("/api/practice/check", {
     method: "POST",
-    body: JSON.stringify({ questionId: prac.data.questions[0].id, selectedIndex: 0 }),
+    body: JSON.stringify({ deviceToken, questionId: prac.data.questions[0].id, selectedIndex: 0 }),
   });
   assert.equal(check.status, 200);
   assert.equal(typeof check.data.isCorrect, "boolean");

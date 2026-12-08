@@ -6,14 +6,11 @@ import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import {
-  checkGateAnswer,
-  GATE_TTL_MS,
-  getPublicGateQuestion,
-  pickRandomGateIndex,
-} from "./gate.mjs";
-import {
+  BADGE_CATALOG,
+  computeRankedXp,
   computeTopicBreakdown,
   evaluateRankedAnswer,
+  evaluateUnlockedBadges,
   QUESTIONS_PER_ROUND,
   ROUND_ORDER,
   TIME_LIMITS_MS,
@@ -41,6 +38,9 @@ const MIME_TYPES = {
   ".json": "application/json; charset=utf-8",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".mp4": "video/mp4",
   ".ico": "image/x-icon",
 };
 
@@ -56,8 +56,8 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS questions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     slug TEXT NOT NULL UNIQUE,
-    mode TEXT NOT NULL CHECK (mode IN ('ranked', 'practice')),
-    difficulty TEXT NOT NULL CHECK (difficulty IN ('easy', 'medium', 'hard')),
+    mode TEXT NOT NULL CHECK (mode IN ('ranked', 'practice', 'boss')),
+    difficulty TEXT NOT NULL CHECK (difficulty IN ('easy', 'medium', 'hard', 'boss')),
     topic TEXT NOT NULL,
     prompt TEXT NOT NULL,
     code_snippet TEXT,
@@ -70,8 +70,21 @@ db.exec(`
 
   CREATE INDEX IF NOT EXISTS idx_questions_mode_diff ON questions(mode, difficulty);
 
+  CREATE TABLE IF NOT EXISTS players (
+    device_token TEXT PRIMARY KEY,
+    player_name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    xp INTEGER NOT NULL DEFAULT 0,
+    ranked_completed INTEGER NOT NULL DEFAULT 0,
+    badges_json TEXT NOT NULL DEFAULT '[]',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_players_name_nocase ON players(player_name COLLATE NOCASE);
+
   CREATE TABLE IF NOT EXISTS quiz_sessions (
     id TEXT PRIMARY KEY,
+    device_token TEXT,
     player_name TEXT NOT NULL,
     mode TEXT NOT NULL DEFAULT 'ranked',
     question_ids_json TEXT NOT NULL,
@@ -94,6 +107,7 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS leaderboard (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     session_id TEXT NOT NULL UNIQUE,
+    device_token TEXT,
     player_name TEXT NOT NULL,
     score INTEGER NOT NULL,
     raw_correct INTEGER NOT NULL,
@@ -108,28 +122,18 @@ db.exec(`
   );
 
   CREATE INDEX IF NOT EXISTS idx_leaderboard_rank ON leaderboard(score DESC, total_time_ms ASC);
-
-  CREATE TABLE IF NOT EXISTS gate_challenges (
-    id TEXT PRIMARY KEY,
-    question_index INTEGER NOT NULL,
-    expires_at INTEGER NOT NULL
-  );
-
-  CREATE INDEX IF NOT EXISTS idx_gate_expires ON gate_challenges(expires_at);
-
-  CREATE TABLE IF NOT EXISTS entry_passes (
-    token TEXT PRIMARY KEY,
-    player_name TEXT NOT NULL,
-    expires_at INTEGER NOT NULL
-  );
-
-  CREATE INDEX IF NOT EXISTS idx_entry_passes_expires ON entry_passes(expires_at);
 `);
 
-// Ensure 'synced' column exists if DB was initialized from base schema
 const lbCols = db.prepare("PRAGMA table_info(leaderboard)").all();
 if (!lbCols.some((c) => c.name === "synced")) {
   db.exec("ALTER TABLE leaderboard ADD COLUMN synced INTEGER NOT NULL DEFAULT 0;");
+}
+if (!lbCols.some((c) => c.name === "device_token")) {
+  db.exec("ALTER TABLE leaderboard ADD COLUMN device_token TEXT;");
+}
+const qsCols = db.prepare("PRAGMA table_info(quiz_sessions)").all();
+if (!qsCols.some((c) => c.name === "device_token")) {
+  db.exec("ALTER TABLE quiz_sessions ADD COLUMN device_token TEXT;");
 }
 
 function runTx(fn) {
@@ -151,6 +155,95 @@ function sanitizePlayerName(raw) {
   const cleaned = raw.replace(/[\x00-\x1F\x7F]/g, "").trim().replace(/\s+/g, " ");
   if (cleaned.length < 2 || cleaned.length > 24) return null;
   return cleaned;
+}
+
+function sanitizeDeviceToken(raw) {
+  if (typeof raw !== "string") return null;
+  const cleaned = raw.trim();
+  if (cleaned.length < 8 || cleaned.length > 64 || !/^[a-zA-Z0-9_-]+$/.test(cleaned)) {
+    return null;
+  }
+  return cleaned;
+}
+
+function formatPlayerProfile(row) {
+  if (!row) {
+    return {
+      registered: false,
+      playerName: null,
+      xp: 0,
+      rankedCompleted: 0,
+      practiceUnlocked: false,
+      bossUnlocked: false,
+      badges: [],
+      badgeCatalog: BADGE_CATALOG,
+    };
+  }
+  const badgeIds = JSON.parse(row.badges_json || "[]");
+  return {
+    registered: true,
+    playerName: row.player_name,
+    xp: row.xp,
+    rankedCompleted: row.ranked_completed,
+    practiceUnlocked: row.ranked_completed >= 1,
+    bossUnlocked: row.ranked_completed >= 3,
+    badges: badgeIds.map((id) => BADGE_CATALOG.find((b) => b.id === id)).filter(Boolean),
+    badgeCatalog: BADGE_CATALOG,
+  };
+}
+
+function ensureUniquePlayer(deviceToken, playerName) {
+  const existingByName = db
+    .prepare("SELECT * FROM players WHERE player_name = ? COLLATE NOCASE")
+    .get(playerName);
+
+  if (existingByName && existingByName.device_token !== deviceToken) {
+    return {
+      ok: false,
+      status: 409,
+      error: "That player name is already taken. Choose another unique handle.",
+      code: "NAME_TAKEN",
+    };
+  }
+
+  const now = Date.now();
+  const existingByToken = db
+    .prepare("SELECT * FROM players WHERE device_token = ?")
+    .get(deviceToken);
+
+  if (existingByToken) {
+    if (existingByToken.player_name !== playerName) {
+      runTx(() => {
+        db.prepare("UPDATE players SET player_name = ?, updated_at = ? WHERE device_token = ?").run(
+          playerName,
+          now,
+          deviceToken
+        );
+      });
+      existingByToken.player_name = playerName;
+      existingByToken.updated_at = now;
+    }
+    return { ok: true, player: existingByToken };
+  }
+
+  const created = {
+    device_token: deviceToken,
+    player_name: playerName,
+    xp: 0,
+    ranked_completed: 0,
+    badges_json: "[]",
+    created_at: now,
+    updated_at: now,
+  };
+
+  runTx(() => {
+    db.prepare(
+      `INSERT INTO players (device_token, player_name, xp, ranked_completed, badges_json, created_at, updated_at)
+       VALUES (?, ?, 0, 0, '[]', ?, ?)`
+    ).run(deviceToken, playerName, now, now);
+  });
+
+  return { ok: true, player: created };
 }
 
 function toClientQuestion(row, index) {
@@ -336,8 +429,8 @@ function sendJson(res, data, status = 200) {
   res.end(body);
 }
 
-function sendError(res, message, status = 400) {
-  sendJson(res, { error: message }, status);
+function sendError(res, message, status = 400, extra = {}) {
+  sendJson(res, { error: message, ...extra }, status);
 }
 
 function readJsonBody(req) {
@@ -361,7 +454,7 @@ function readJsonBody(req) {
   });
 }
 
-function serveStaticAsset(reqPath, res) {
+function serveStaticAsset(reqPath, req, res) {
   const safePath = reqPath === "/" ? "/index.html" : reqPath;
   const resolved = path.resolve(PUBLIC_DIR, "." + safePath);
   if (!resolved.startsWith(path.resolve(PUBLIC_DIR))) {
@@ -377,12 +470,34 @@ function serveStaticAsset(reqPath, res) {
 
   const ext = path.extname(filePath).toLowerCase();
   const mime = MIME_TYPES[ext] || "application/octet-stream";
-  const content = fs.readFileSync(filePath);
+  const stat = fs.statSync(filePath);
+
+  // Support HTTP Range requests for video streaming (MP4 seeking/playback)
+  const range = req.headers.range;
+  if (range && ext === ".mp4") {
+    const match = range.match(/bytes=(\d+)-(\d*)/);
+    if (match) {
+      const start = Number(match[1]);
+      const end = match[2] ? Math.min(Number(match[2]), stat.size - 1) : stat.size - 1;
+      if (start <= end && start < stat.size) {
+        res.writeHead(206, {
+          "content-type": mime,
+          "accept-ranges": "bytes",
+          "content-range": `bytes ${start}-${end}/${stat.size}`,
+          "content-length": end - start + 1,
+        });
+        fs.createReadStream(filePath, { start, end }).pipe(res);
+        return;
+      }
+    }
+  }
+
   res.writeHead(200, {
     "content-type": mime,
-    "content-length": content.length,
+    "accept-ranges": "bytes",
+    "content-length": stat.size,
   });
-  res.end(content);
+  fs.createReadStream(filePath).pipe(res);
 }
 
 async function handleApi(req, res, url) {
@@ -400,107 +515,28 @@ async function handleApi(req, res, url) {
     });
   }
 
-  if (url.pathname === "/api/ranked/gate" && req.method === "GET") {
-    const now = Date.now();
-    const questionIndex = pickRandomGateIndex();
-    const q = getPublicGateQuestion(questionIndex);
-    if (!q) return sendError(res, "Gate question unavailable", 500);
-
-    const gateId = crypto.randomUUID();
-    const expiresAt = now + GATE_TTL_MS;
-    runTx(() => {
-      db.prepare("DELETE FROM gate_challenges WHERE expires_at < ?").run(now);
-      db.prepare("INSERT INTO gate_challenges (id, question_index, expires_at) VALUES (?, ?, ?)").run(
-        gateId,
-        questionIndex,
-        expiresAt
-      );
-    });
-
-    return sendJson(res, {
-      gateId,
-      prompt: q.prompt,
-      options: q.options,
-      expiresAt,
-    });
+  if (url.pathname === "/api/player/me" && req.method === "GET") {
+    const deviceToken = sanitizeDeviceToken(url.searchParams.get("deviceToken"));
+    if (!deviceToken) return sendJson(res, formatPlayerProfile(null));
+    const player = db.prepare("SELECT * FROM players WHERE device_token = ?").get(deviceToken);
+    return sendJson(res, formatPlayerProfile(player ?? null));
   }
 
-  if (url.pathname === "/api/ranked/gate/verify" && req.method === "POST") {
+  if (url.pathname === "/api/player/register" && req.method === "POST") {
     let body;
     try {
       body = await readJsonBody(req);
     } catch (e) {
       return sendError(res, e.message);
     }
-
+    const deviceToken = sanitizeDeviceToken(body.deviceToken);
+    if (!deviceToken) return sendError(res, "Invalid device token");
     const playerName = sanitizePlayerName(body.playerName);
-    if (!playerName) {
-      return sendError(res, "Player handle must be between 2 and 24 characters");
-    }
-    if (typeof body.gateId !== "string" || !body.gateId) {
-      return sendError(res, "Entry gate challenge is required", 403);
-    }
-    if (
-      typeof body.gateAnswerIndex !== "number" ||
-      !Number.isInteger(body.gateAnswerIndex) ||
-      body.gateAnswerIndex < 0 ||
-      body.gateAnswerIndex > 3
-    ) {
-      return sendError(res, "Please select an answer option (1-4)", 400);
-    }
+    if (!playerName) return sendError(res, "Player name must be between 2 and 24 characters");
 
-    const now = Date.now();
-    const gateRow = db
-      .prepare("SELECT id, question_index, expires_at FROM gate_challenges WHERE id = ?")
-      .get(body.gateId);
-
-    if (!gateRow || gateRow.expires_at < now) {
-      if (gateRow) {
-        runTx(() => {
-          db.prepare("DELETE FROM gate_challenges WHERE id = ?").run(gateRow.id);
-        });
-      }
-      return sendJson(
-        res,
-        { error: "Entry challenge expired. Try a fresh question.", code: "GATE_EXPIRED" },
-        403
-      );
-    }
-
-    runTx(() => {
-      db.prepare("DELETE FROM gate_challenges WHERE id = ?").run(gateRow.id);
-    });
-
-    const gateCheck = checkGateAnswer(gateRow.question_index, body.gateAnswerIndex);
-    if (!gateCheck.valid) {
-      return sendJson(
-        res,
-        {
-          error: "Not quite right — try a fresh entry question.",
-          hint: gateCheck.hint,
-          code: "GATE_WRONG",
-        },
-        403
-      );
-    }
-
-    const entryToken = crypto.randomUUID();
-    const expiresAt = now + 2 * 60 * 60 * 1000;
-    runTx(() => {
-      db.prepare("DELETE FROM entry_passes WHERE expires_at < ?").run(now);
-      db.prepare("INSERT INTO entry_passes (token, player_name, expires_at) VALUES (?, ?, ?)").run(
-        entryToken,
-        playerName,
-        expiresAt
-      );
-    });
-
-    return sendJson(res, {
-      ok: true,
-      entryToken,
-      playerName,
-      expiresAt,
-    });
+    const reg = ensureUniquePlayer(deviceToken, playerName);
+    if (!reg.ok) return sendError(res, reg.error, reg.status, { code: reg.code });
+    return sendJson(res, formatPlayerProfile(reg.player));
   }
 
   if (url.pathname === "/api/ranked/start" && req.method === "POST") {
@@ -511,79 +547,14 @@ async function handleApi(req, res, url) {
       return sendError(res, e.message);
     }
 
-    const gateNow = Date.now();
-    let playerName = null;
+    const deviceToken = sanitizeDeviceToken(body.deviceToken);
+    if (!deviceToken) return sendError(res, "Missing or invalid device token");
 
-    if (typeof body.entryToken === "string" && body.entryToken) {
-      const pass = db
-        .prepare("SELECT token, player_name, expires_at FROM entry_passes WHERE token = ?")
-        .get(body.entryToken);
+    const playerName = sanitizePlayerName(body.playerName);
+    if (!playerName) return sendError(res, "Player name must be between 2 and 24 characters");
 
-      if (!pass || pass.expires_at < gateNow) {
-        if (pass) {
-          runTx(() => {
-            db.prepare("DELETE FROM entry_passes WHERE token = ?").run(pass.token);
-          });
-        }
-        return sendJson(
-          res,
-          { error: "Entry session expired. Please complete the entry check again.", code: "ENTRY_EXPIRED" },
-          403
-        );
-      }
-      playerName = pass.player_name;
-    } else {
-      playerName = sanitizePlayerName(body.playerName);
-      if (!playerName) {
-        return sendError(res, "Player name must be between 2 and 24 characters");
-      }
-
-      if (typeof body.gateId !== "string" || !body.gateId) {
-        return sendError(res, "Arena entry gate verification is required", 403);
-      }
-      if (
-        typeof body.gateAnswerIndex !== "number" ||
-        !Number.isInteger(body.gateAnswerIndex) ||
-        body.gateAnswerIndex < 0 ||
-        body.gateAnswerIndex > 3
-      ) {
-        return sendError(res, "Please select a valid gate answer (0..3)", 400);
-      }
-
-      const gateRow = db
-        .prepare("SELECT id, question_index, expires_at FROM gate_challenges WHERE id = ?")
-        .get(body.gateId);
-
-      if (!gateRow || gateRow.expires_at < gateNow) {
-        if (gateRow) {
-          runTx(() => {
-            db.prepare("DELETE FROM gate_challenges WHERE id = ?").run(gateRow.id);
-          });
-        }
-        return sendJson(
-          res,
-          { error: "Entry challenge expired. Try a fresh question.", code: "GATE_EXPIRED" },
-          403
-        );
-      }
-
-      runTx(() => {
-        db.prepare("DELETE FROM gate_challenges WHERE id = ?").run(gateRow.id);
-      });
-
-      const gateCheck = checkGateAnswer(gateRow.question_index, body.gateAnswerIndex);
-      if (!gateCheck.valid) {
-        return sendJson(
-          res,
-          {
-            error: "Not quite right — answer a fresh entry question to enter.",
-            hint: gateCheck.hint,
-            code: "GATE_WRONG",
-          },
-          403
-        );
-      }
-    }
+    const reg = ensureUniquePlayer(deviceToken, playerName);
+    if (!reg.ok) return sendError(res, reg.error, reg.status, { code: reg.code });
 
     const selectedIds = [];
     const pickStmt = db.prepare(
@@ -610,16 +581,16 @@ async function handleApi(req, res, url) {
     runTx(() => {
       db.prepare(
         `INSERT INTO quiz_sessions (
-          id, player_name, mode, question_ids_json, current_index, question_started_at,
+          id, device_token, player_name, mode, question_ids_json, current_index, question_started_at,
           answers_json, score, raw_correct, streak, max_streak, total_time_ms,
           easy_correct, medium_correct, hard_correct, status, created_at
-        ) VALUES (?, ?, 'ranked', ?, 0, ?, '[]', 0, 0, 0, 0, 0, 0, 0, 0, 'active', ?)`
-      ).run(sessionId, playerName, JSON.stringify(selectedIds), now, now);
+        ) VALUES (?, ?, ?, 'ranked', ?, 0, ?, '[]', 0, 0, 0, 0, 0, 0, 0, 0, 'active', ?)`
+      ).run(sessionId, deviceToken, reg.player.player_name, JSON.stringify(selectedIds), now, now);
     });
 
     return sendJson(res, {
       sessionId,
-      playerName,
+      playerName: reg.player.player_name,
       totalQuestions: TOTAL_RANKED_QUESTIONS,
       questionsPerRound: QUESTIONS_PER_ROUND,
       roundTimersMs: TIME_LIMITS_MS,
@@ -752,6 +723,17 @@ async function handleApi(req, res, url) {
     const roundEnded = nextIndex % QUESTIONS_PER_ROUND === 0;
 
     if (isCompleted) {
+      const timeouts = answers.filter((a) => a.timedOut).length;
+      let xpEarned = computeRankedXp({
+        rawCorrect: newRawCorrect,
+        maxStreak: newMaxStreak,
+        isFirstCompletion: false,
+      });
+      let totalXp = xpEarned;
+      let rankedCompleted = 1;
+      let allBadgeIds = [];
+      let newlyUnlocked = [];
+
       runTx(() => {
         db.prepare(
           `UPDATE quiz_sessions SET
@@ -778,11 +760,12 @@ async function handleApi(req, res, url) {
 
         db.prepare(
           `INSERT INTO leaderboard (
-            session_id, player_name, score, raw_correct, total_questions,
+            session_id, device_token, player_name, score, raw_correct, total_questions,
             easy_correct, medium_correct, hard_correct, max_streak, total_time_ms, synced
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`
         ).run(
           session.id,
+          session.device_token,
           session.player_name,
           newScore,
           newRawCorrect,
@@ -793,9 +776,40 @@ async function handleApi(req, res, url) {
           newMaxStreak,
           newTotalTimeMs
         );
+
+        if (session.device_token) {
+          const player = db
+            .prepare("SELECT * FROM players WHERE device_token = ?")
+            .get(session.device_token);
+          if (player) {
+            const isFirst = player.ranked_completed === 0;
+            xpEarned = computeRankedXp({
+              rawCorrect: newRawCorrect,
+              maxStreak: newMaxStreak,
+              isFirstCompletion: isFirst,
+            });
+            rankedCompleted = player.ranked_completed + 1;
+            totalXp = player.xp + xpEarned;
+
+            const existingBadges = JSON.parse(player.badges_json || "[]");
+            const badgeEval = evaluateUnlockedBadges({
+              existingBadgeIds: existingBadges,
+              rankedCompleted,
+              rawCorrect: newRawCorrect,
+              maxStreak: newMaxStreak,
+              totalTimeMs: newTotalTimeMs,
+              timeouts,
+            });
+            allBadgeIds = badgeEval.allBadgeIds;
+            newlyUnlocked = badgeEval.newlyUnlocked;
+
+            db.prepare(
+              "UPDATE players SET xp = ?, ranked_completed = ?, badges_json = ?, updated_at = ? WHERE device_token = ?"
+            ).run(totalXp, rankedCompleted, JSON.stringify(allBadgeIds), now, session.device_token);
+          }
+        }
       });
 
-      // Trigger non-blocking immediate sync attempt if online
       if (syncConfig) void syncWithCloud();
 
       const rankRow = db
@@ -837,6 +851,13 @@ async function handleApi(req, res, url) {
             hard: newHardCorrect,
           },
           topicBreakdown,
+          xpEarned,
+          totalXp,
+          rankedCompleted,
+          practiceUnlocked: rankedCompleted >= 1,
+          bossUnlocked: rankedCompleted >= 3,
+          badges: allBadgeIds.map((id) => BADGE_CATALOG.find((b) => b.id === id)).filter(Boolean),
+          newBadges: newlyUnlocked,
         },
       });
     }
@@ -943,13 +964,40 @@ async function handleApi(req, res, url) {
   }
 
   if (url.pathname === "/api/practice/questions" && req.method === "GET") {
+    const deviceToken = sanitizeDeviceToken(url.searchParams.get("deviceToken"));
     const difficulty = url.searchParams.get("difficulty") ?? "all";
     const topic = url.searchParams.get("topic") ?? "all";
 
-    const conditions = ["mode = 'practice'"];
-    const binds = [];
+    if (!deviceToken) {
+      return sendError(res, "Untimed Practice unlocks after finishing 1 ranked quiz.", 403, {
+        code: "PRACTICE_LOCKED",
+        required: 1,
+        rankedCompleted: 0,
+      });
+    }
 
-    if (difficulty === "easy" || difficulty === "medium" || difficulty === "hard") {
+    const player = db.prepare("SELECT * FROM players WHERE device_token = ?").get(deviceToken);
+    if (!player || player.ranked_completed < 1) {
+      return sendError(res, "Untimed Practice unlocks after finishing 1 ranked quiz.", 403, {
+        code: "PRACTICE_LOCKED",
+        required: 1,
+        rankedCompleted: player?.ranked_completed ?? 0,
+      });
+    }
+
+    if (difficulty === "boss" && player.ranked_completed < 3) {
+      return sendError(res, "Boss Set unlocks after finishing 3 ranked quizzes.", 403, {
+        code: "BOSS_LOCKED",
+        required: 3,
+        rankedCompleted: player.ranked_completed,
+      });
+    }
+
+    const targetMode = difficulty === "boss" ? "boss" : "practice";
+    const conditions = ["mode = ?"];
+    const binds = [targetMode];
+
+    if (targetMode === "practice" && (difficulty === "easy" || difficulty === "medium" || difficulty === "hard")) {
       conditions.push("difficulty = ?");
       binds.push(difficulty);
     }
@@ -962,8 +1010,8 @@ async function handleApi(req, res, url) {
                  FROM questions WHERE ${conditions.join(" AND ")} ORDER BY RANDOM()`;
     const rows = db.prepare(sql).all(...binds);
     const topicsRows = db
-      .prepare("SELECT DISTINCT topic FROM questions WHERE mode = 'practice' ORDER BY topic ASC")
-      .all();
+      .prepare("SELECT DISTINCT topic FROM questions WHERE mode = ? ORDER BY topic ASC")
+      .all(targetMode);
 
     return sendJson(res, {
       questions: rows.map((q) => ({
@@ -975,6 +1023,8 @@ async function handleApi(req, res, url) {
         options: JSON.parse(q.options_json),
       })),
       topics: topicsRows.map((t) => t.topic),
+      rankedCompleted: player.ranked_completed,
+      bossUnlocked: player.ranked_completed >= 3,
     });
   }
 
@@ -984,6 +1034,20 @@ async function handleApi(req, res, url) {
       body = await readJsonBody(req);
     } catch (e) {
       return sendError(res, e.message);
+    }
+
+    const deviceToken = sanitizeDeviceToken(body.deviceToken);
+    if (!deviceToken) {
+      return sendError(res, "Untimed Practice unlocks after finishing 1 ranked quiz.", 403, {
+        code: "PRACTICE_LOCKED",
+      });
+    }
+
+    const player = db.prepare("SELECT * FROM players WHERE device_token = ?").get(deviceToken);
+    if (!player || player.ranked_completed < 1) {
+      return sendError(res, "Untimed Practice unlocks after finishing 1 ranked quiz.", 403, {
+        code: "PRACTICE_LOCKED",
+      });
     }
 
     if (typeof body.questionId !== "number" || !Number.isInteger(body.questionId)) {
@@ -999,16 +1063,38 @@ async function handleApi(req, res, url) {
     }
 
     const q = db
-      .prepare("SELECT id, correct_index, explanation, topic FROM questions WHERE id = ? AND mode = 'practice'")
+      .prepare("SELECT id, mode, correct_index, explanation, topic FROM questions WHERE id = ? AND mode IN ('practice', 'boss')")
       .get(body.questionId);
     if (!q) return sendError(res, "Practice question not found", 404);
 
+    if (q.mode === "boss" && player.ranked_completed < 3) {
+      return sendError(res, "Boss Set unlocks after finishing 3 ranked quizzes.", 403, {
+        code: "BOSS_LOCKED",
+      });
+    }
+
+    const isCorrect = body.selectedIndex === q.correct_index;
+    const xpEarned = isCorrect ? (q.mode === "boss" ? 25 : 10) : 0;
+    let totalXp = player.xp;
+    if (xpEarned > 0) {
+      totalXp += xpEarned;
+      runTx(() => {
+        db.prepare("UPDATE players SET xp = ?, updated_at = ? WHERE device_token = ?").run(
+          totalXp,
+          Date.now(),
+          deviceToken
+        );
+      });
+    }
+
     return sendJson(res, {
       questionId: q.id,
-      isCorrect: body.selectedIndex === q.correct_index,
+      isCorrect,
       correctIndex: q.correct_index,
       explanation: q.explanation,
       topic: q.topic,
+      xpEarned,
+      totalXp,
     });
   }
 
@@ -1036,7 +1122,7 @@ const server = http.createServer(async (req, res) => {
       await handleApi(req, res, url);
       return;
     }
-    serveStaticAsset(url.pathname, res);
+    serveStaticAsset(url.pathname, req, res);
   } catch (err) {
     console.error("Unhandled error:", err);
     if (!res.headersSent) {

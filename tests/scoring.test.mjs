@@ -1,7 +1,19 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { checkGateAnswer, GATE_QUESTIONS, getPublicGateQuestion } from "../src/gate.mjs";
-import { computeTopicBreakdown, evaluateRankedAnswer, NETWORK_GRACE_MS, TIME_LIMITS_MS } from "../src/scoring.mjs";
+import {
+  computeRankedXp,
+  computeTopicBreakdown,
+  evaluateRankedAnswer,
+  evaluateUnlockedBadges,
+  NETWORK_GRACE_MS,
+  TIME_LIMITS_MS,
+} from "../src/scoring.mjs";
+
+test("TIME_LIMITS_MS uses 30s easy, 20s medium, 12s hard", () => {
+  assert.equal(TIME_LIMITS_MS.easy, 30_000);
+  assert.equal(TIME_LIMITS_MS.medium, 20_000);
+  assert.equal(TIME_LIMITS_MS.hard, 12_000);
+});
 
 test("evaluateRankedAnswer awards base + speed + streak bonuses accurately", () => {
   const first = evaluateRankedAnswer({
@@ -20,7 +32,7 @@ test("evaluateRankedAnswer awards base + speed + streak bonuses accurately", () 
   const third = evaluateRankedAnswer({
     difficulty: "hard",
     isCorrect: true,
-    elapsedMs: 5_000,
+    elapsedMs: 6_000,
     currentStreak: 2,
   });
   assert.equal(third.acceptedAsCorrect, true);
@@ -77,18 +89,31 @@ test("computeTopicBreakdown sorts weakest accuracy topics first", () => {
   );
 });
 
-test("Arena Gate questions hide correctIndex and validate accurately", () => {
-  assert.ok(GATE_QUESTIONS.length >= 8);
-  const pub = getPublicGateQuestion(0);
-  assert.ok(pub);
-  assert.equal("correctIndex" in pub, false);
-  assert.equal(pub.options.length, 4);
+test("XP and badge unlocks progress across 1 and 3 ranked completions", () => {
+  const xp1 = computeRankedXp({ rawCorrect: 26, maxStreak: 9, isFirstCompletion: true });
+  assert.equal(xp1, 50 + 260 + 45 + 50);
 
-  const ok = checkGateAnswer(0, GATE_QUESTIONS[0].correctIndex);
-  assert.equal(ok.valid, true);
-  assert.equal(ok.hint, null);
+  const b1 = evaluateUnlockedBadges({
+    existingBadgeIds: [],
+    rankedCompleted: 1,
+    rawCorrect: 26,
+    maxStreak: 9,
+    totalTimeMs: 120_000,
+    timeouts: 0,
+  });
+  assert.ok(b1.allBadgeIds.includes("first_compile"));
+  assert.ok(b1.allBadgeIds.includes("practice_unlocked"));
+  assert.ok(b1.allBadgeIds.includes("c11_centurion"));
+  assert.ok(!b1.allBadgeIds.includes("boss_challenger"));
 
-  const bad = checkGateAnswer(0, (GATE_QUESTIONS[0].correctIndex + 1) % 4);
-  assert.equal(bad.valid, false);
-  assert.ok(bad.hint && bad.hint.length > 5);
+  const b3 = evaluateUnlockedBadges({
+    existingBadgeIds: b1.allBadgeIds,
+    rankedCompleted: 3,
+    rawCorrect: 28,
+    maxStreak: 12,
+    totalTimeMs: 100_000,
+    timeouts: 0,
+  });
+  assert.ok(b3.allBadgeIds.includes("boss_challenger"));
+  assert.equal(b3.newlyUnlocked.length, 1);
 });

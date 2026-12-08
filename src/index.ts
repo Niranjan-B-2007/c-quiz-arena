@@ -1,13 +1,10 @@
 import {
-  checkGateAnswer,
-  GATE_TTL_MS,
-  getPublicGateQuestion,
-  pickRandomGateIndex,
-} from "./gate.mjs";
-import {
+  BADGE_CATALOG,
+  computeRankedXp,
   computeTopicBreakdown,
   Difficulty,
   evaluateRankedAnswer,
+  evaluateUnlockedBadges,
   QUESTIONS_PER_ROUND,
   ROUND_ORDER,
   TIME_LIMITS_MS,
@@ -23,8 +20,8 @@ export interface Env {
 interface QuestionRow {
   id: number;
   slug: string;
-  mode: "ranked" | "practice";
-  difficulty: Difficulty;
+  mode: "ranked" | "practice" | "boss";
+  difficulty: Difficulty | "boss";
   topic: string;
   prompt: string;
   code_snippet: string | null;
@@ -33,8 +30,19 @@ interface QuestionRow {
   explanation: string;
 }
 
+interface PlayerRow {
+  device_token: string;
+  player_name: string;
+  xp: number;
+  ranked_completed: number;
+  badges_json: string;
+  created_at: number;
+  updated_at: number;
+}
+
 interface SessionRow {
   id: string;
+  device_token: string | null;
   player_name: string;
   mode: string;
   question_ids_json: string;
@@ -82,8 +90,8 @@ function jsonResponse(data: unknown, status = 200): Response {
   });
 }
 
-function errorResponse(message: string, status = 400): Response {
-  return jsonResponse({ error: message }, status);
+function errorResponse(message: string, status = 400, extra: Record<string, unknown> = {}): Response {
+  return jsonResponse({ error: message, ...extra }, status);
 }
 
 function sanitizePlayerName(raw: unknown): string | null {
@@ -93,21 +101,113 @@ function sanitizePlayerName(raw: unknown): string | null {
   return cleaned;
 }
 
+function sanitizeDeviceToken(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const cleaned = raw.trim();
+  if (cleaned.length < 8 || cleaned.length > 64 || !/^[a-zA-Z0-9_-]+$/.test(cleaned)) {
+    return null;
+  }
+  return cleaned;
+}
+
+function formatPlayerProfile(row: PlayerRow | null) {
+  if (!row) {
+    return {
+      registered: false,
+      playerName: null,
+      xp: 0,
+      rankedCompleted: 0,
+      practiceUnlocked: false,
+      bossUnlocked: false,
+      badges: [],
+      badgeCatalog: BADGE_CATALOG,
+    };
+  }
+  const badgeIds = JSON.parse(row.badges_json || "[]") as string[];
+  return {
+    registered: true,
+    playerName: row.player_name,
+    xp: row.xp,
+    rankedCompleted: row.ranked_completed,
+    practiceUnlocked: row.ranked_completed >= 1,
+    bossUnlocked: row.ranked_completed >= 3,
+    badges: badgeIds.map((id) => BADGE_CATALOG.find((b) => b.id === id)).filter(Boolean),
+    badgeCatalog: BADGE_CATALOG,
+  };
+}
+
 function toClientQuestion(row: QuestionRow, index: number) {
   const roundNumber = Math.floor(index / QUESTIONS_PER_ROUND) + 1;
   const roundIndex = index % QUESTIONS_PER_ROUND;
+  const diff = row.difficulty as Difficulty;
   return {
     id: row.id,
     index,
     roundNumber,
     roundIndex,
-    round: row.difficulty,
-    timeLimitMs: TIME_LIMITS_MS[row.difficulty],
+    round: diff,
+    timeLimitMs: TIME_LIMITS_MS[diff],
     topic: row.topic,
     prompt: row.prompt,
     codeSnippet: row.code_snippet,
     options: JSON.parse(row.options_json) as string[],
   };
+}
+
+async function ensureUniquePlayer(
+  env: Env,
+  deviceToken: string,
+  playerName: string
+): Promise<{ ok: true; player: PlayerRow } | { ok: false; response: Response }> {
+  const existingByName = await env.DB.prepare(
+    "SELECT * FROM players WHERE player_name = ? COLLATE NOCASE"
+  )
+    .bind(playerName)
+    .first<PlayerRow>();
+
+  if (existingByName && existingByName.device_token !== deviceToken) {
+    return {
+      ok: false,
+      response: errorResponse("That player name is already taken. Choose another unique handle.", 409, {
+        code: "NAME_TAKEN",
+      }),
+    };
+  }
+
+  const now = Date.now();
+  const existingByToken = await env.DB.prepare("SELECT * FROM players WHERE device_token = ?")
+    .bind(deviceToken)
+    .first<PlayerRow>();
+
+  if (existingByToken) {
+    if (existingByToken.player_name !== playerName) {
+      await env.DB.prepare("UPDATE players SET player_name = ?, updated_at = ? WHERE device_token = ?")
+        .bind(playerName, now, deviceToken)
+        .run();
+      existingByToken.player_name = playerName;
+      existingByToken.updated_at = now;
+    }
+    return { ok: true, player: existingByToken };
+  }
+
+  const created: PlayerRow = {
+    device_token: deviceToken,
+    player_name: playerName,
+    xp: 0,
+    ranked_completed: 0,
+    badges_json: "[]",
+    created_at: now,
+    updated_at: now,
+  };
+
+  await env.DB.prepare(
+    `INSERT INTO players (device_token, player_name, xp, ranked_completed, badges_json, created_at, updated_at)
+     VALUES (?, ?, 0, 0, '[]', ?, ?)`
+  )
+    .bind(deviceToken, playerName, now, now)
+    .run();
+
+  return { ok: true, player: created };
 }
 
 async function handleHealth(env: Env): Promise<Response> {
@@ -121,186 +221,60 @@ async function handleHealth(env: Env): Promise<Response> {
   });
 }
 
-async function handleRankedGate(env: Env): Promise<Response> {
-  const now = Date.now();
-  await env.DB.prepare("DELETE FROM gate_challenges WHERE expires_at < ?").bind(now).run();
+async function handlePlayerMe(request: Request, env: Env): Promise<Response> {
+  const url = new URL(request.url);
+  const deviceToken = sanitizeDeviceToken(url.searchParams.get("deviceToken"));
+  if (!deviceToken) {
+    return jsonResponse(formatPlayerProfile(null));
+  }
 
-  const questionIndex = pickRandomGateIndex();
-  const q = getPublicGateQuestion(questionIndex);
-  if (!q) return errorResponse("Gate question unavailable", 500);
+  const player = await env.DB.prepare("SELECT * FROM players WHERE device_token = ?")
+    .bind(deviceToken)
+    .first<PlayerRow>();
 
-  const gateId = crypto.randomUUID();
-  const expiresAt = now + GATE_TTL_MS;
-  await env.DB.prepare(
-    "INSERT INTO gate_challenges (id, question_index, expires_at) VALUES (?, ?, ?)"
-  )
-    .bind(gateId, questionIndex, expiresAt)
-    .run();
-
-  return jsonResponse({
-    gateId,
-    prompt: q.prompt,
-    options: q.options,
-    expiresAt,
-  });
+  return jsonResponse(formatPlayerProfile(player ?? null));
 }
 
-const ENTRY_PASS_TTL_MS = 2 * 60 * 60 * 1000;
-
-async function handleRankedGateVerify(request: Request, env: Env): Promise<Response> {
-  let body: { playerName?: unknown; gateId?: unknown; gateAnswerIndex?: unknown };
+async function handlePlayerRegister(request: Request, env: Env): Promise<Response> {
+  let body: { deviceToken?: unknown; playerName?: unknown };
   try {
     body = await request.json();
   } catch {
     return errorResponse("Invalid JSON body");
+  }
+
+  const deviceToken = sanitizeDeviceToken(body.deviceToken);
+  if (!deviceToken) return errorResponse("Invalid device token");
+
+  const playerName = sanitizePlayerName(body.playerName);
+  if (!playerName) return errorResponse("Player name must be between 2 and 24 characters");
+
+  const result = await ensureUniquePlayer(env, deviceToken, playerName);
+  if (!result.ok) return result.response;
+
+  return jsonResponse(formatPlayerProfile(result.player));
+}
+
+async function handleRankedStart(request: Request, env: Env): Promise<Response> {
+  let body: { deviceToken?: unknown; playerName?: unknown };
+  try {
+    body = await request.json();
+  } catch {
+    return errorResponse("Invalid JSON body");
+  }
+
+  const deviceToken = sanitizeDeviceToken(body.deviceToken);
+  if (!deviceToken) {
+    return errorResponse("Missing or invalid device token");
   }
 
   const playerName = sanitizePlayerName(body.playerName);
   if (!playerName) {
-    return errorResponse("Player handle must be between 2 and 24 characters");
-  }
-  if (typeof body.gateId !== "string" || !body.gateId) {
-    return errorResponse("Entry gate challenge is required", 403);
-  }
-  if (
-    typeof body.gateAnswerIndex !== "number" ||
-    !Number.isInteger(body.gateAnswerIndex) ||
-    body.gateAnswerIndex < 0 ||
-    body.gateAnswerIndex > 3
-  ) {
-    return errorResponse("Please select an answer option (1-4)", 400);
+    return errorResponse("Player name must be between 2 and 24 characters");
   }
 
-  const now = Date.now();
-  await env.DB.prepare("DELETE FROM entry_passes WHERE expires_at < ?").bind(now).run();
-
-  const gateRow = await env.DB.prepare(
-    "SELECT id, question_index, expires_at FROM gate_challenges WHERE id = ?"
-  )
-    .bind(body.gateId)
-    .first<{ id: string; question_index: number; expires_at: number }>();
-
-  if (!gateRow || gateRow.expires_at < now) {
-    if (gateRow) {
-      await env.DB.prepare("DELETE FROM gate_challenges WHERE id = ?").bind(gateRow.id).run();
-    }
-    return jsonResponse(
-      { error: "Entry challenge expired. Try a fresh question.", code: "GATE_EXPIRED" },
-      403
-    );
-  }
-
-  await env.DB.prepare("DELETE FROM gate_challenges WHERE id = ?").bind(gateRow.id).run();
-
-  const gateCheck = checkGateAnswer(gateRow.question_index, body.gateAnswerIndex);
-  if (!gateCheck.valid) {
-    return jsonResponse(
-      {
-        error: "Not quite right — try a fresh entry question.",
-        hint: gateCheck.hint,
-        code: "GATE_WRONG",
-      },
-      403
-    );
-  }
-
-  const entryToken = crypto.randomUUID();
-  const expiresAt = now + ENTRY_PASS_TTL_MS;
-  await env.DB.prepare(
-    "INSERT INTO entry_passes (token, player_name, expires_at) VALUES (?, ?, ?)"
-  )
-    .bind(entryToken, playerName, expiresAt)
-    .run();
-
-  return jsonResponse({
-    ok: true,
-    entryToken,
-    playerName,
-    expiresAt,
-  });
-}
-
-async function handleRankedStart(request: Request, env: Env): Promise<Response> {
-  let body: {
-    entryToken?: unknown;
-    playerName?: unknown;
-    gateId?: unknown;
-    gateAnswerIndex?: unknown;
-  };
-  try {
-    body = await request.json();
-  } catch {
-    return errorResponse("Invalid JSON body");
-  }
-
-  const gateNow = Date.now();
-  let playerName: string | null = null;
-
-  if (typeof body.entryToken === "string" && body.entryToken) {
-    const pass = await env.DB.prepare(
-      "SELECT token, player_name, expires_at FROM entry_passes WHERE token = ?"
-    )
-      .bind(body.entryToken)
-      .first<{ token: string; player_name: string; expires_at: number }>();
-
-    if (!pass || pass.expires_at < gateNow) {
-      if (pass) {
-        await env.DB.prepare("DELETE FROM entry_passes WHERE token = ?").bind(pass.token).run();
-      }
-      return jsonResponse(
-        { error: "Entry session expired. Please complete the entry check again.", code: "ENTRY_EXPIRED" },
-        403
-      );
-    }
-    playerName = pass.player_name;
-  } else {
-    playerName = sanitizePlayerName(body.playerName);
-    if (!playerName) {
-      return errorResponse("Player name must be between 2 and 24 characters");
-    }
-
-    if (typeof body.gateId !== "string" || !body.gateId) {
-      return errorResponse("Arena entry gate verification is required", 403);
-    }
-    if (
-      typeof body.gateAnswerIndex !== "number" ||
-      !Number.isInteger(body.gateAnswerIndex) ||
-      body.gateAnswerIndex < 0 ||
-      body.gateAnswerIndex > 3
-    ) {
-      return errorResponse("Please select a valid gate answer (0..3)", 400);
-    }
-
-    const gateRow = await env.DB.prepare(
-      "SELECT id, question_index, expires_at FROM gate_challenges WHERE id = ?"
-    )
-      .bind(body.gateId)
-      .first<{ id: string; question_index: number; expires_at: number }>();
-
-    if (!gateRow || gateRow.expires_at < gateNow) {
-      if (gateRow) {
-        await env.DB.prepare("DELETE FROM gate_challenges WHERE id = ?").bind(gateRow.id).run();
-      }
-      return jsonResponse(
-        { error: "Entry challenge expired. Try a fresh question.", code: "GATE_EXPIRED" },
-        403
-      );
-    }
-
-    await env.DB.prepare("DELETE FROM gate_challenges WHERE id = ?").bind(gateRow.id).run();
-
-    const gateCheck = checkGateAnswer(gateRow.question_index, body.gateAnswerIndex);
-    if (!gateCheck.valid) {
-      return jsonResponse(
-        {
-          error: "Not quite right — answer a fresh entry question to enter.",
-          hint: gateCheck.hint,
-          code: "GATE_WRONG",
-        },
-        403
-      );
-    }
-  }
+  const reg = await ensureUniquePlayer(env, deviceToken, playerName);
+  if (!reg.ok) return reg.response;
 
   const selectedIds: number[] = [];
   for (const difficulty of ROUND_ORDER) {
@@ -332,17 +306,17 @@ async function handleRankedStart(request: Request, env: Env): Promise<Response> 
 
   await env.DB.prepare(
     `INSERT INTO quiz_sessions (
-      id, player_name, mode, question_ids_json, current_index, question_started_at,
+      id, device_token, player_name, mode, question_ids_json, current_index, question_started_at,
       answers_json, score, raw_correct, streak, max_streak, total_time_ms,
       easy_correct, medium_correct, hard_correct, status, created_at
-    ) VALUES (?, ?, 'ranked', ?, 0, ?, '[]', 0, 0, 0, 0, 0, 0, 0, 0, 'active', ?)`
+    ) VALUES (?, ?, ?, 'ranked', ?, 0, ?, '[]', 0, 0, 0, 0, 0, 0, 0, 0, 'active', ?)`
   )
-    .bind(sessionId, playerName, JSON.stringify(selectedIds), now, now)
+    .bind(sessionId, deviceToken, reg.player.player_name, JSON.stringify(selectedIds), now, now)
     .run();
 
   return jsonResponse({
     sessionId,
-    playerName,
+    playerName: reg.player.player_name,
     totalQuestions: TOTAL_RANKED_QUESTIONS,
     questionsPerRound: QUESTIONS_PER_ROUND,
     roundTimersMs: TIME_LIMITS_MS,
@@ -382,7 +356,9 @@ async function handleRankedNext(request: Request, env: Env): Promise<Response> {
 
   if (session.question_started_at === null) {
     const now = Date.now();
-    await env.DB.prepare("UPDATE quiz_sessions SET question_started_at = ? WHERE id = ? AND question_started_at IS NULL")
+    await env.DB.prepare(
+      "UPDATE quiz_sessions SET question_started_at = ? WHERE id = ? AND question_started_at IS NULL"
+    )
       .bind(now, session.id)
       .run();
   }
@@ -448,8 +424,9 @@ async function handleRankedAnswer(request: Request, env: Env): Promise<Response>
 
   const now = Date.now();
   const elapsedMs = now - session.question_started_at;
+  const diff = q.difficulty as Difficulty;
   const outcome = evaluateRankedAnswer({
-    difficulty: q.difficulty,
+    difficulty: diff,
     isCorrect: selectedIndex !== null && selectedIndex === q.correct_index,
     clientTimedOut: Boolean(body.timedOut) || selectedIndex === null,
     elapsedMs,
@@ -460,7 +437,7 @@ async function handleRankedAnswer(request: Request, env: Env): Promise<Response>
   const answers = JSON.parse(session.answers_json) as StoredAnswerRecord[];
   answers.push({
     questionIndex: session.current_index,
-    round: q.difficulty,
+    round: diff,
     topic: q.topic,
     prompt: q.prompt,
     codeSnippet: q.code_snippet,
@@ -482,11 +459,11 @@ async function handleRankedAnswer(request: Request, env: Env): Promise<Response>
   const newMaxStreak = Math.max(session.max_streak, newStreak);
   const newTotalTimeMs = session.total_time_ms + outcome.countedTimeMs;
   const newEasyCorrect =
-    session.easy_correct + (q.difficulty === "easy" && outcome.acceptedAsCorrect ? 1 : 0);
+    session.easy_correct + (diff === "easy" && outcome.acceptedAsCorrect ? 1 : 0);
   const newMediumCorrect =
-    session.medium_correct + (q.difficulty === "medium" && outcome.acceptedAsCorrect ? 1 : 0);
+    session.medium_correct + (diff === "medium" && outcome.acceptedAsCorrect ? 1 : 0);
   const newHardCorrect =
-    session.hard_correct + (q.difficulty === "hard" && outcome.acceptedAsCorrect ? 1 : 0);
+    session.hard_correct + (diff === "hard" && outcome.acceptedAsCorrect ? 1 : 0);
 
   const nextIndex = session.current_index + 1;
   const isCompleted = nextIndex >= ids.length;
@@ -520,12 +497,13 @@ async function handleRankedAnswer(request: Request, env: Env): Promise<Response>
 
     await env.DB.prepare(
       `INSERT INTO leaderboard (
-        session_id, player_name, score, raw_correct, total_questions,
+        session_id, device_token, player_name, score, raw_correct, total_questions,
         easy_correct, medium_correct, hard_correct, max_streak, total_time_ms
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
       .bind(
         session.id,
+        session.device_token,
         session.player_name,
         newScore,
         newRawCorrect,
@@ -537,6 +515,52 @@ async function handleRankedAnswer(request: Request, env: Env): Promise<Response>
         newTotalTimeMs
       )
       .run();
+
+    // Update player progression (XP, ranked_completed, badges)
+    const timeouts = answers.filter((a) => a.timedOut).length;
+    let xpEarned = computeRankedXp({
+      rawCorrect: newRawCorrect,
+      maxStreak: newMaxStreak,
+      isFirstCompletion: false,
+    });
+    let totalXp = xpEarned;
+    let rankedCompleted = 1;
+    let allBadgeIds: string[] = [];
+    let newlyUnlocked: { id: string; title: string; desc: string }[] = [];
+
+    if (session.device_token) {
+      const player = await env.DB.prepare("SELECT * FROM players WHERE device_token = ?")
+        .bind(session.device_token)
+        .first<PlayerRow>();
+      if (player) {
+        const isFirst = player.ranked_completed === 0;
+        xpEarned = computeRankedXp({
+          rawCorrect: newRawCorrect,
+          maxStreak: newMaxStreak,
+          isFirstCompletion: isFirst,
+        });
+        rankedCompleted = player.ranked_completed + 1;
+        totalXp = player.xp + xpEarned;
+
+        const existingBadges = JSON.parse(player.badges_json || "[]") as string[];
+        const badgeEval = evaluateUnlockedBadges({
+          existingBadgeIds: existingBadges,
+          rankedCompleted,
+          rawCorrect: newRawCorrect,
+          maxStreak: newMaxStreak,
+          totalTimeMs: newTotalTimeMs,
+          timeouts,
+        });
+        allBadgeIds = badgeEval.allBadgeIds;
+        newlyUnlocked = badgeEval.newlyUnlocked;
+
+        await env.DB.prepare(
+          "UPDATE players SET xp = ?, ranked_completed = ?, badges_json = ?, updated_at = ? WHERE device_token = ?"
+        )
+          .bind(totalXp, rankedCompleted, JSON.stringify(allBadgeIds), now, session.device_token)
+          .run();
+      }
+    }
 
     const rankRow = await env.DB.prepare(
       `SELECT COUNT(*) + 1 AS rank FROM leaderboard
@@ -560,7 +584,7 @@ async function handleRankedAnswer(request: Request, env: Env): Promise<Response>
       maxStreak: newMaxStreak,
       totalTimeMs: newTotalTimeMs,
       roundEnded: true,
-      completedRound: q.difficulty,
+      completedRound: diff,
       roundReview,
       completed: true,
       summary: {
@@ -577,13 +601,18 @@ async function handleRankedAnswer(request: Request, env: Env): Promise<Response>
           hard: newHardCorrect,
         },
         topicBreakdown,
+        xpEarned,
+        totalXp,
+        rankedCompleted,
+        practiceUnlocked: rankedCompleted >= 1,
+        bossUnlocked: rankedCompleted >= 3,
+        badges: allBadgeIds.map((id) => BADGE_CATALOG.find((b) => b.id === id)).filter(Boolean),
+        newBadges: newlyUnlocked,
       },
     });
   }
 
-  // Pause timer between rounds so player can read the "Why?" explanations
   const nextStartedAt = roundEnded ? null : now;
-
   await env.DB.prepare(
     `UPDATE quiz_sessions SET
       current_index = ?, question_started_at = ?, answers_json = ?,
@@ -630,7 +659,7 @@ async function handleRankedAnswer(request: Request, env: Env): Promise<Response>
     maxStreak: newMaxStreak,
     totalTimeMs: newTotalTimeMs,
     roundEnded,
-    completedRound: roundEnded ? q.difficulty : null,
+    completedRound: roundEnded ? diff : null,
     roundReview: roundEnded ? answers.slice(nextIndex - QUESTIONS_PER_ROUND, nextIndex) : null,
     completed: false,
     nextQuestion,
@@ -702,13 +731,43 @@ async function handleLeaderboard(request: Request, env: Env): Promise<Response> 
 
 async function handlePracticeQuestions(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
+  const deviceToken = sanitizeDeviceToken(url.searchParams.get("deviceToken"));
   const difficulty = url.searchParams.get("difficulty") ?? "all";
   const topic = url.searchParams.get("topic") ?? "all";
 
-  const conditions = ["mode = 'practice'"];
-  const binds: string[] = [];
+  if (!deviceToken) {
+    return errorResponse("Untimed Practice unlocks after finishing 1 ranked quiz.", 403, {
+      code: "PRACTICE_LOCKED",
+      required: 1,
+      rankedCompleted: 0,
+    });
+  }
 
-  if (difficulty === "easy" || difficulty === "medium" || difficulty === "hard") {
+  const player = await env.DB.prepare("SELECT * FROM players WHERE device_token = ?")
+    .bind(deviceToken)
+    .first<PlayerRow>();
+
+  if (!player || player.ranked_completed < 1) {
+    return errorResponse("Untimed Practice unlocks after finishing 1 ranked quiz.", 403, {
+      code: "PRACTICE_LOCKED",
+      required: 1,
+      rankedCompleted: player?.ranked_completed ?? 0,
+    });
+  }
+
+  if (difficulty === "boss" && player.ranked_completed < 3) {
+    return errorResponse("Boss Set unlocks after finishing 3 ranked quizzes.", 403, {
+      code: "BOSS_LOCKED",
+      required: 3,
+      rankedCompleted: player.ranked_completed,
+    });
+  }
+
+  const targetMode = difficulty === "boss" ? "boss" : "practice";
+  const conditions = ["mode = ?"];
+  const binds: string[] = [targetMode];
+
+  if (targetMode === "practice" && (difficulty === "easy" || difficulty === "medium" || difficulty === "hard")) {
     conditions.push("difficulty = ?");
     binds.push(difficulty);
   }
@@ -719,19 +778,22 @@ async function handlePracticeQuestions(request: Request, env: Env): Promise<Resp
 
   const sql = `SELECT id, difficulty, topic, prompt, code_snippet, options_json
                FROM questions WHERE ${conditions.join(" AND ")} ORDER BY RANDOM()`;
-  const stmt = binds.length > 0 ? env.DB.prepare(sql).bind(...binds) : env.DB.prepare(sql);
-  const rows = await stmt.all<{
-    id: number;
-    difficulty: Difficulty;
-    topic: string;
-    prompt: string;
-    code_snippet: string | null;
-    options_json: string;
-  }>();
+  const rows = await env.DB.prepare(sql)
+    .bind(...binds)
+    .all<{
+      id: number;
+      difficulty: Difficulty | "boss";
+      topic: string;
+      prompt: string;
+      code_snippet: string | null;
+      options_json: string;
+    }>();
 
   const topicsRows = await env.DB.prepare(
-    "SELECT DISTINCT topic FROM questions WHERE mode = 'practice' ORDER BY topic ASC"
-  ).all<{ topic: string }>();
+    "SELECT DISTINCT topic FROM questions WHERE mode = ? ORDER BY topic ASC"
+  )
+    .bind(targetMode)
+    .all<{ topic: string }>();
 
   return jsonResponse({
     questions: rows.results.map((q) => ({
@@ -743,15 +805,34 @@ async function handlePracticeQuestions(request: Request, env: Env): Promise<Resp
       options: JSON.parse(q.options_json) as string[],
     })),
     topics: topicsRows.results.map((t) => t.topic),
+    rankedCompleted: player.ranked_completed,
+    bossUnlocked: player.ranked_completed >= 3,
   });
 }
 
 async function handlePracticeCheck(request: Request, env: Env): Promise<Response> {
-  let body: { questionId?: unknown; selectedIndex?: unknown };
+  let body: { deviceToken?: unknown; questionId?: unknown; selectedIndex?: unknown };
   try {
     body = await request.json();
   } catch {
     return errorResponse("Invalid JSON body");
+  }
+
+  const deviceToken = sanitizeDeviceToken(body.deviceToken);
+  if (!deviceToken) {
+    return errorResponse("Untimed Practice requires completing 1 ranked quiz first.", 403, {
+      code: "PRACTICE_LOCKED",
+    });
+  }
+
+  const player = await env.DB.prepare("SELECT * FROM players WHERE device_token = ?")
+    .bind(deviceToken)
+    .first<PlayerRow>();
+
+  if (!player || player.ranked_completed < 1) {
+    return errorResponse("Untimed Practice unlocks after finishing 1 ranked quiz.", 403, {
+      code: "PRACTICE_LOCKED",
+    });
   }
 
   if (typeof body.questionId !== "number" || !Number.isInteger(body.questionId)) {
@@ -767,19 +848,37 @@ async function handlePracticeCheck(request: Request, env: Env): Promise<Response
   }
 
   const q = await env.DB.prepare(
-    "SELECT id, correct_index, explanation, topic FROM questions WHERE id = ? AND mode = 'practice'"
+    "SELECT id, mode, correct_index, explanation, topic FROM questions WHERE id = ? AND mode IN ('practice', 'boss')"
   )
     .bind(body.questionId)
-    .first<{ id: number; correct_index: number; explanation: string; topic: string }>();
+    .first<{ id: number; mode: string; correct_index: number; explanation: string; topic: string }>();
 
   if (!q) return errorResponse("Practice question not found", 404);
 
+  if (q.mode === "boss" && player.ranked_completed < 3) {
+    return errorResponse("Boss Set unlocks after finishing 3 ranked quizzes.", 403, {
+      code: "BOSS_LOCKED",
+    });
+  }
+
+  const isCorrect = body.selectedIndex === q.correct_index;
+  const xpEarned = isCorrect ? (q.mode === "boss" ? 25 : 10) : 0;
+  let totalXp = player.xp;
+  if (xpEarned > 0) {
+    totalXp += xpEarned;
+    await env.DB.prepare("UPDATE players SET xp = ?, updated_at = ? WHERE device_token = ?")
+      .bind(totalXp, Date.now(), deviceToken)
+      .run();
+  }
+
   return jsonResponse({
     questionId: q.id,
-    isCorrect: body.selectedIndex === q.correct_index,
+    isCorrect,
     correctIndex: q.correct_index,
     explanation: q.explanation,
     topic: q.topic,
+    xpEarned,
+    totalXp,
   });
 }
 
@@ -932,11 +1031,11 @@ export default {
       if (url.pathname === "/api/health" && request.method === "GET") {
         return handleHealth(env);
       }
-      if (url.pathname === "/api/ranked/gate" && request.method === "GET") {
-        return handleRankedGate(env);
+      if (url.pathname === "/api/player/me" && request.method === "GET") {
+        return handlePlayerMe(request, env);
       }
-      if (url.pathname === "/api/ranked/gate/verify" && request.method === "POST") {
-        return handleRankedGateVerify(request, env);
+      if (url.pathname === "/api/player/register" && request.method === "POST") {
+        return handlePlayerRegister(request, env);
       }
       if (url.pathname === "/api/ranked/start" && request.method === "POST") {
         return handleRankedStart(request, env);

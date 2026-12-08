@@ -14,12 +14,14 @@ if (process.platform !== "win32" || process.arch !== "x64") {
 }
 
 const practiceSeedPath = path.join(rootDir, "data", "practice-seed.sql");
+const bossSeedPath = path.join(rootDir, "data", "boss-seed.sql");
 const rankedSeedPath = path.join(rootDir, "data", "ranked-seed.sql");
 const migrationPath = path.join(rootDir, "migrations", "0001_init.sql");
 const gateMigrationPath = path.join(rootDir, "migrations", "0002_gate.sql");
 const entryMigrationPath = path.join(rootDir, "migrations", "0003_entry_passes.sql");
+const progressionMigrationPath = path.join(rootDir, "migrations", "0004_players_progression.sql");
 
-if (!fs.existsSync(practiceSeedPath) || !fs.existsSync(rankedSeedPath)) {
+if (!fs.existsSync(practiceSeedPath) || !fs.existsSync(bossSeedPath) || !fs.existsSync(rankedSeedPath)) {
   console.error("Missing seed SQL files. Run `npm run verify:questions` first.");
   process.exit(1);
 }
@@ -50,8 +52,10 @@ db.exec("PRAGMA synchronous = FULL;");
 db.exec(fs.readFileSync(migrationPath, "utf8"));
 db.exec(fs.readFileSync(gateMigrationPath, "utf8"));
 db.exec(fs.readFileSync(entryMigrationPath, "utf8"));
+db.exec(fs.readFileSync(progressionMigrationPath, "utf8"));
 db.exec("ALTER TABLE leaderboard ADD COLUMN synced INTEGER NOT NULL DEFAULT 0;");
 db.exec(fs.readFileSync(practiceSeedPath, "utf8"));
+db.exec(fs.readFileSync(bossSeedPath, "utf8"));
 db.exec(fs.readFileSync(rankedSeedPath, "utf8"));
 
 const counts = db

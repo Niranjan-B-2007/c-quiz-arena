@@ -10,6 +10,14 @@ export const MAX_SPEED_BONUS: number;
 export const STREAK_STEP_BONUS: number;
 export const MAX_STREAK_BONUS: number;
 
+export interface BadgeMeta {
+  id: string;
+  title: string;
+  desc: string;
+}
+
+export const BADGE_CATALOG: BadgeMeta[];
+
 export interface ScoreInput {
   difficulty: Difficulty;
   isCorrect: boolean;
@@ -43,3 +51,16 @@ export interface TopicStat {
 
 export function evaluateRankedAnswer(input: ScoreInput): ScoreOutcome;
 export function computeTopicBreakdown(records: TopicAnswerRecord[]): TopicStat[];
+export function computeRankedXp(input: {
+  rawCorrect: number;
+  maxStreak: number;
+  isFirstCompletion: boolean;
+}): number;
+export function evaluateUnlockedBadges(input: {
+  existingBadgeIds: string[];
+  rankedCompleted: number;
+  rawCorrect: number;
+  maxStreak: number;
+  totalTimeMs: number;
+  timeouts: number;
+}): { allBadgeIds: string[]; newlyUnlocked: BadgeMeta[] };

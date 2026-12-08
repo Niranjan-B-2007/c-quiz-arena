@@ -1,202 +1,175 @@
 -- Auto-generated seed file for mode='practice'. Do not edit manually.
 DELETE FROM questions WHERE mode = 'practice';
 
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('p-easy-01', 'practice', 'easy', 'Basics & Types', 'What is the output of this C program?', '#include <stdio.h>
-
-int main(void) {
-    int a = 7, b = 2;
-    printf("%d\n", a / b);
-    return 0;
-}', '["3","3.5","4","1"]', 0, 'Dividing two `int` values in C performs integer division, truncating the fractional part toward zero (`7 / 2 == 3`).', 1);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('p-easy-02', 'practice', 'easy', 'Control Flow & Loops', 'What does this `for` loop print?', '#include <stdio.h>
-
-int main(void) {
-    int sum = 0;
-    for (int i = 1; i <= 4; i++) {
-        sum += i;
-    }
-    printf("%d\n", sum);
-    return 0;
-}', '["6","10","15","4"]', 1, '`i` runs through `1, 2, 3, 4`, so `sum` accumulates `1 + 2 + 3 + 4 = 10`.', 1);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('p-easy-03', 'practice', 'easy', 'Basics & Types', 'Which format specifier is standard in `printf` for a `char` printed as a single character?', NULL, '["%s","%c","%d","%ch"]', 1, '`%c` prints a single character, whereas `%s` expects a null-terminated string (`char *`) and `%d` prints a decimal integer.', 0);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('p-easy-04', 'practice', 'easy', 'Arrays & Strings', 'What is the output of this string length check?', '#include <stdio.h>
-#include <string.h>
-
-int main(void) {
-    char s[] = "C11";
-    printf("%zu %zu\n", sizeof(s), strlen(s));
-    return 0;
-}', '["3 3","4 3","4 4","3 4"]', 1, '`sizeof(s)` counts all 4 bytes including the trailing `''\0''` terminator, while `strlen(s)` counts only the 3 characters before `''\0''`.', 1);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('p-easy-05', 'practice', 'easy', 'Operators & Precedence', 'What does the following snippet print?', '#include <stdio.h>
-
-int main(void) {
-    int x = 5;
-    printf("%d ", x++);
-    printf("%d\n", ++x);
-    return 0;
-}', '["5 6","6 7","5 7","6 6"]', 2, 'Post-increment `x++` yields `5` then makes `x = 6`; pre-increment `++x` increments `x` to `7` first and yields `7`.', 1);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('p-easy-06', 'practice', 'easy', 'Control Flow & Loops', 'What is printed when `n = 2`?', '#include <stdio.h>
-
-int main(void) {
-    int n = 2;
-    switch (n) {
-        case 1: printf("A");
-        case 2: printf("B");
-        case 3: printf("C"); break;
-        default: printf("D");
-    }
-    printf("\n");
-    return 0;
-}', '["B","BC","BCD","ABC"]', 1, 'Because `case 2` has no `break`, execution falls through into `case 3`, printing `BC` before hitting `break`.', 1);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('p-easy-07', 'practice', 'easy', 'Pointers', 'What does this pointer snippet print?', '#include <stdio.h>
-
-int main(void) {
-    int x = 42;
-    int *p = &x;
-    *p = 99;
-    printf("%d\n", x);
-    return 0;
-}', '["42","99","0","Address of x"]', 1, '`p` stores the address of `x`, so assigning `*p = 99` writes `99` directly into `x`.', 1);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('p-easy-08', 'practice', 'easy', 'Operators & Precedence', 'What is the value of `result`?', '#include <stdio.h>
-
-int main(void) {
-    int result = 2 + 3 * 4;
-    printf("%d\n", result);
-    return 0;
-}', '["20","14","24","10"]', 1, 'Multiplication `*` has higher precedence than addition `+`, so `3 * 4` evaluates to `12`, then `2 + 12 = 14`.', 1);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('p-easy-09', 'practice', 'easy', 'Arrays & Strings', 'What is printed by this partially initialized array?', '#include <stdio.h>
-
-int main(void) {
-    int arr[4] = {10, 20};
-    printf("%d %d\n", arr[2], arr[3]);
-    return 0;
-}', '["0 0","10 20","20 0","Garbage values"]', 0, 'In C, when an aggregate initializer provides fewer elements than the array size, all remaining elements are zero-initialized.', 1);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('p-easy-10', 'practice', 'easy', 'Preprocessor & Macros', 'Which header must be included to use `malloc` and `free`?', NULL, '["<stdio.h>","<stdlib.h>","<string.h>","<malloc.h>"]', 1, 'Standard C declares `malloc`, `calloc`, `realloc`, and `free` in `<stdlib.h>`.', 0);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('p-med-01', 'practice', 'medium', 'Pointers', 'What does this pointer arithmetic code output?', '#include <stdio.h>
-
-int main(void) {
-    int a[] = {10, 20, 30, 40};
-    int *p = a + 1;
-    printf("%d\n", p[2]);
-    return 0;
-}', '["20","30","40","10"]', 2, '`p` points to `a[1]` (`20`), and `p[2]` is `*(p + 2)` which is `a[3]` (`40`).', 1);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('p-med-02', 'practice', 'medium', 'Preprocessor & Macros', 'What is the output of this macro expansion?', '#include <stdio.h>
-#define SQ(x) x * x
-
-int main(void) {
-    printf("%d\n", SQ(2 + 3));
-    return 0;
-}', '["25","11","13","10"]', 1, '`SQ(2 + 3)` expands textually to `2 + 3 * 2 + 3`, which evaluates as `2 + 6 + 3 = 11` due to missing parentheses.', 1);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('p-med-03', 'practice', 'medium', 'Bitwise', 'What does this bitwise expression print?', '#include <stdio.h>
-
-int main(void) {
-    unsigned int x = 12;
-    unsigned int y = 10;
-    printf("%u\n", x ^ y);
-    return 0;
-}', '["8","14","6","2"]', 2, 'In binary, `12` is `1100` and `10` is `1010`. Bitwise XOR yields `0110`, which is `6`.', 1);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('p-med-04', 'practice', 'medium', 'Control Flow & Loops', 'What does this `static` variable example output?', '#include <stdio.h>
-
-int counter(void) {
-    static int c = 0;
-    return ++c;
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pe-01', 'practice', 'easy', 'Basics & Types', 'What does `return 0;` inside `main()` signal to the operating system?', NULL, '["Program failed","Normal successful exit","Restart program","Pause execution"]', 1, 'Returning 0 from main indicates the program finished without errors.', 0);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pe-02', 'practice', 'easy', 'Basics & Types', 'Which function prints a string followed automatically by a newline?', NULL, '["printf","puts","scanf","getchar"]', 1, 'puts writes a string and appends a newline automatically.', 0);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pe-03', 'practice', 'easy', 'Basics & Types', 'Which header provides `fabs`, `sqrt`, and `pow`?', NULL, '["<stdio.h>","<math.h>","<ctype.h>","<time.h>"]', 1, 'Standard math functions live in <math.h>.', 0);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pe-04', 'practice', 'easy', 'Basics & Types', 'Which escape sequence produces a horizontal tab?', NULL, '["\\n","\\t","\\r","\\0"]', 1, '\t inserts a horizontal tab character.', 0);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pe-05', 'practice', 'easy', 'Basics & Types', 'Which data type stores double-precision floating-point values?', NULL, '["float","double","long int","char"]', 1, 'double provides higher precision and range than float.', 0);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pe-06', 'practice', 'easy', 'Control Flow & Loops', 'Which keyword skips the rest of the current loop body and jumps to the next iteration?', NULL, '["break","continue","goto","return"]', 1, 'continue moves immediately to the next loop cycle.', 0);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pe-07', 'practice', 'easy', 'Operators & Precedence', 'Which operator represents logical OR in C?', NULL, '["|","||","&","or"]', 1, '|| is logical OR; | is bitwise OR.', 0);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pe-08', 'practice', 'easy', 'Operators & Precedence', 'Which operator tests ''not equal to''?', NULL, '["<>","!==","!=","=/="]', 2, '!= checks whether two values differ.', 0);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pe-09', 'practice', 'easy', 'Basics & Types', 'Which multi-line comment syntax is valid in C?', NULL, '["/* comment */","<!-- comment -->","'''''' comment ''''''","## comment ##"]', 0, '/* ... */ can span one or more lines.', 0);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pe-10', 'practice', 'easy', 'Arrays & Strings', 'What is the index of the last element in `int nums[6];`?', NULL, '["6","5","4","0"]', 1, 'With 0-based indexing, valid indexes are 0 through 5.', 0);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pe-11', 'practice', 'easy', 'Basics & Types', 'What is the output?', 'int a = 4, b = 6;
+printf("%d", a + b);', '["10","46","24","2"]', 0, '4 + 6 evaluates to 10.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pe-12', 'practice', 'easy', 'Basics & Types', 'What is the output?', 'int a = 15;
+printf("%d", a - 7);', '["22","7","8","-8"]', 2, '15 - 7 is 8.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pe-13', 'practice', 'easy', 'Operators & Precedence', 'What is the output?', 'printf("%d", 10 / 4);', '["2.5","3","2","1"]', 2, 'Both operands are int, so 10 / 4 truncates to 2.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pe-14', 'practice', 'easy', 'Operators & Precedence', 'What is the output?', 'printf("%d", 18 % 5);', '["3","2","4","5"]', 0, '18 divided by 5 leaves remainder 3.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pe-15', 'practice', 'easy', 'Operators & Precedence', 'What is the output?', 'printf("%d", 3 + 4 * 2);', '["14","11","10","24"]', 1, 'Multiplication happens before addition: 3 + 8 = 11.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pe-16', 'practice', 'easy', 'Operators & Precedence', 'What is the output?', 'int n = 8;
+n /= 2;
+printf("%d", n);', '["2","4","6","16"]', 1, 'n /= 2 divides n by 2.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pe-17', 'practice', 'easy', 'Operators & Precedence', 'What is the output?', 'int x = 3;
+x--;
+printf("%d", x);', '["4","3","2","1"]', 2, 'x-- decrements x from 3 to 2.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pe-18', 'practice', 'easy', 'Control Flow & Loops', 'What is the output?', 'int x = 9;
+if (x > 5) printf("hi"); else printf("bye");', '["hi","bye","hibye","9"]', 0, '9 > 5 is true, so the if branch runs.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pe-19', 'practice', 'easy', 'Control Flow & Loops', 'What is the output?', 'for (int i = 1; i <= 3; i++) printf("%d", i);', '["012","123","12","1234"]', 1, 'i counts 1, 2, 3.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pe-20', 'practice', 'easy', 'Control Flow & Loops', 'What is the output?', 'int k = 0;
+while (k < 2) { printf("C"); k++; }', '["C","CC","CCC","(nothing)"]', 1, 'Runs for k = 0 and k = 1, printing CC.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pe-21', 'practice', 'easy', 'Arrays & Strings', 'What is the output?', 'int arr[] = {7, 8, 9};
+printf("%d", arr[0] + arr[2]);', '["15","16","17","9"]', 1, 'arr[0] is 7 and arr[2] is 9; 7 + 9 = 16.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pe-22', 'practice', 'easy', 'Arrays & Strings', 'What is the output?', 'char word[] = "cat";
+printf("%c", word[1]);', '["c","a","t","cat"]', 1, 'Index 1 holds the second character ''a''.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pe-23', 'practice', 'easy', 'Arrays & Strings', 'What is the output?', 'printf("%zu", strlen("C11"));', '["2","3","4","1"]', 1, 'strlen counts 3 characters before ''\0''.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pe-24', 'practice', 'easy', 'Basics & Types', 'What is the output?', 'printf("%c", ''Z'' - 1);', '["Y","Z","90","X"]', 0, 'One ASCII code before ''Z'' is ''Y''.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pe-25', 'practice', 'easy', 'Operators & Precedence', 'What is the output?', 'printf("%d", 4 != 4);', '["1","0","4","true"]', 1, '4 != 4 is false, which evaluates to 0.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pe-26', 'practice', 'easy', 'Operators & Precedence', 'What is the output?', 'printf("%d", (6 > 2) && (3 < 1));', '["1","0","2","6"]', 1, 'true && false evaluates to 0.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pe-27', 'practice', 'easy', 'Control Flow & Loops', 'What is the output?', 'int p = 1;
+for (int i = 1; i <= 3; i++) p *= 2;
+printf("%d", p);', '["6","8","4","16"]', 1, 'Doubles 1 three times: 1 -> 2 -> 4 -> 8.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pe-28', 'practice', 'easy', 'Preprocessor & Macros', 'What is the output?', 'printf("%d", TEN);', '["10","5","TEN","0"]', 0, 'Preprocessor replaces TEN with 10.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pe-29', 'practice', 'easy', 'Control Flow & Loops', 'What is the output?', 'int v = 5;
+switch (v) { case 1: printf("one"); break; default: printf("other"); }', '["one","other","5","(nothing)"]', 1, 'No case matches 5, so default runs.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pe-30', 'practice', 'easy', 'Basics & Types', 'What is the output?', 'printf("%.1f", 9.0 / 2);', '["4.0","4.5","5.0","4"]', 1, '9.0 / 2 performs floating-point division yielding 4.5.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pm-01', 'practice', 'medium', 'Pointers', 'What is the output?', 'int a = 5, b = 9;
+int *p = &a;
+p = &b;
+printf("%d", *p);', '["5","9","14","0"]', 1, 'Reassigning p points it to b, so *p reads 9.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pm-02', 'practice', 'medium', 'Pointers', 'What is the output?', 'int arr[] = {10, 20, 30, 40};
+int *p = arr + 2;
+printf("%d", *(p - 1));', '["10","20","30","40"]', 1, 'p points to arr[2], so p - 1 points to arr[1] (20).', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pm-03', 'practice', 'medium', 'Arrays & Strings', 'What is the output?', 'char s[12] = "hi";
+strcpy(s, "bye");
+printf("%s", s);', '["hi","hibye","bye","by"]', 2, 'strcpy overwrites s starting at index 0 with "bye".', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pm-04', 'practice', 'medium', 'Arrays & Strings', 'What is the output?', 'char s[] = "abcde";
+s[2] = ''\0'';
+printf("%zu", strlen(s));', '["5","3","2","4"]', 2, 'Placing ''\0'' at index 2 ends the string after 2 characters.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pm-05', 'practice', 'medium', 'Bitwise', 'What is the output?', 'printf("%d", 6 & 3);', '["2","7","5","0"]', 0, '110 & 011 = 010 (2).', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pm-06', 'practice', 'medium', 'Bitwise', 'What is the output?', 'printf("%d", 6 | 3);', '["2","7","5","9"]', 1, '110 | 011 = 111 (7).', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pm-07', 'practice', 'medium', 'Bitwise', 'What is the output?', 'printf("%d", 6 ^ 3);', '["2","7","5","3"]', 2, '110 ^ 011 = 101 (5).', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pm-08', 'practice', 'medium', 'Bitwise', 'What is the output?', 'printf("%d", 3 << 3);', '["9","24","12","6"]', 1, '3 * 2^3 = 24.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pm-09', 'practice', 'medium', 'Bitwise', 'What is the output?', 'printf("%d", 32 >> 3);', '["4","8","16","2"]', 0, '32 / 2^3 = 4.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pm-10', 'practice', 'medium', 'Operators & Precedence', 'What is the output?', 'int a = 1, b = 5;
+int r = (a > 0) ? (b * 2) : (b + 1);
+printf("%d", r);', '["6","10","5","1"]', 1, 'Since a > 0 is true, ternary evaluates b * 2 = 10.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pm-11', 'practice', 'medium', 'Operators & Precedence', 'What is the output?', 'int x = 2, y = 4;
+int z = (x++, y + 3);
+printf("%d %d", x, z);', '["2 7","3 7","3 6","2 6"]', 1, 'Comma operator increments x to 3 then yields y + 3 = 7.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pm-12', 'practice', 'medium', 'Control Flow & Loops', 'What is the output?', 'int s = 0;
+for (int i = 0; i < 4; i++) {
+    if (i == 2) continue;
+    s += i;
 }
-
-int main(void) {
-    int a = counter();
-    int b = counter();
-    int c = counter();
-    printf("%d %d %d\n", a, b, c);
-    return 0;
-}', '["1 1 1","0 1 2","1 2 3","3 2 1"]', 2, 'A `static` local variable keeps its value across function calls instead of resetting on each call, so sequential calls return `1`, `2`, and `3`.', 1);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('p-med-05', 'practice', 'medium', 'Operators & Precedence', 'What is the output due to short-circuit evaluation?', '#include <stdio.h>
-
-int main(void) {
-    int a = 0, b = 5;
-    if (a && ++b) {
-        printf("yes ");
-    }
-    printf("%d\n", b);
-    return 0;
-}', '["yes 6","6","5","yes 5"]', 2, 'Because `a` is `0` (false), `&&` short-circuits and never evaluates `++b`, leaving `b` equal to `5`.', 1);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('p-med-06', 'practice', 'medium', 'Structs & Unions', 'What does this `union` snippet print?', '#include <stdio.h>
-
-union Box {
-    int i;
-    unsigned char bytes[4];
-};
-
-int main(void) {
-    union Box b;
-    b.i = 0;
-    b.bytes[0] = 0;
-    printf("%d\n", b.i);
-    return 0;
-}', '["0","4","1","Compile error"]', 0, 'All members of a `union` share the same starting address. Zeroing `b.i` and writing `0` to `b.bytes[0]` leaves all bytes zero, so `b.i` is `0`.', 1);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('p-med-07', 'practice', 'medium', 'Arrays & Strings', 'What does `sizeof` print inside `foo` vs `main` (assuming 64-bit `sizeof(int *) == 8`, `sizeof(int) == 4`)?', '#include <stdio.h>
-
-void foo(int arr[10]) {
-    printf("%zu\n", sizeof(arr));
-}
-
-int main(void) {
-    int x[10] = {0};
-    foo(x);
-    return 0;
-}', '["40","8","4","10"]', 1, 'Array parameters in C adjust (decay) to pointers (`int *arr`), so `sizeof(arr)` inside `foo` returns the size of a pointer (`8` bytes on 64-bit systems), not `40`.', 1);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('p-med-08', 'practice', 'medium', 'Memory Management', 'What happens if you pass `NULL` to `free(NULL)` in standard C?', NULL, '["Undefined behavior / crash","Compile-time error","No operation is performed (safe no-op)","Frees the most recent allocation"]', 2, 'The C standard explicitly guarantees that calling `free(NULL)` performs no action and is completely safe.', 0);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('p-med-09', 'practice', 'medium', 'Undefined Behavior', 'What does the C11 standard say about modifying a string literal through a pointer?', 'char *s = "hello";
-s[0] = ''H'';', '["It prints \"Hello\"","Undefined behavior","It truncates the string to empty","It always returns false"]', 1, 'String literals reside in read-only storage on many platforms; attempting to modify `s[0]` is **undefined behavior** in C.', 0);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('p-med-10', 'practice', 'medium', 'Bitwise', 'What does `n & (n - 1)` equal when `n` is a positive power of two (like `16`)?', '#include <stdio.h>
-
-int main(void) {
-    unsigned int n = 16;
-    printf("%u\n", n & (n - 1));
-    return 0;
-}', '["1","16","0","15"]', 2, '`n & (n - 1)` clears the lowest set bit of `n`. Since a power of two has only one set bit, the result is `0`.', 1);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('p-hard-01', 'practice', 'hard', 'Undefined Behavior', 'What is the standard C11 classification of this statement?', 'int i = 1;
-int j = i++ + ++i;', '["Always evaluates j = 4","Always evaluates j = 5","Undefined behavior (unsequenced modifications to i)","Implementation-defined constant"]', 2, '`i` is modified twice (`i++` and `++i`) without a sequence point between the two side effects in the same full expression, which is **undefined behavior**.', 0);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('p-hard-02', 'practice', 'hard', 'Pointers', 'What does this `const` pointer declaration mean: `const int *p` vs `int * const q`?', NULL, '["`p` is a constant pointer; `q` points to a constant `int`","`p` points to a constant `int`; `q` is a constant pointer to a mutable `int`","Both `p` and `q` make both the pointer and target immutable","Neither allows reading `*p` or `*q`"]', 1, 'Read right-to-left: `const int *p` is a mutable pointer to `const int`; `int * const q` is a `const` pointer to mutable `int`.', 0);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('p-hard-03', 'practice', 'hard', 'Operators & Precedence', 'What does this C11 program output?', '#include <stdio.h>
-
-int main(void) {
-    int a = 1, b = 2, c = 3;
-    int r = (a += 2, b += a, c + b);
-    printf("%d\n", r);
-    return 0;
-}', '["6","7","8","3"]', 2, 'The comma operator evaluates left-to-right with sequence points: `a` becomes `3`, `b` becomes `2 + 3 = 5`, and the whole expression yields `c + b = 3 + 5 = 8`.', 1);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('p-hard-04', 'practice', 'hard', 'Memory Management', 'Which statement about `realloc(ptr, new_size)` is true when it fails and returns `NULL`?', NULL, '["`ptr` is automatically freed by `realloc`","The original block `ptr` remains valid and must not be overwritten before checking","`realloc` zeroes out the original block","`errno` is cleared to `0`"]', 1, 'If `realloc` fails and returns `NULL`, the original memory block is untouched. Assigning directly `ptr = realloc(ptr, ...)` leaks `ptr` on failure.', 0);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('p-hard-05', 'practice', 'hard', 'Pointers', 'What does this function-pointer snippet output?', '#include <stdio.h>
-
-int add(int a, int b) { return a + b; }
-int mul(int a, int b) { return a * b; }
-
-int main(void) {
-    int (*ops[2])(int, int) = {add, mul};
-    printf("%d\n", ops[1](ops[0](2, 3), 4));
-    return 0;
-}', '["14","20","24","11"]', 1, '`ops[0](2, 3)` calls `add(2, 3)` returning `5`. Then `ops[1](5, 4)` calls `mul(5, 4)` returning `20`.', 1);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('p-hard-06', 'practice', 'hard', 'Arrays & Strings', 'What does this 2D array pointer expression print?', '#include <stdio.h>
-
-int main(void) {
-    int m[2][3] = {{1, 2, 3}, {4, 5, 6}};
-    int (*p)[3] = m;
-    printf("%d\n", *(*(p + 1) + 2));
-    return 0;
-}', '["3","4","5","6"]', 3, '`p` is a pointer to an array of 3 ints. `p + 1` advances by one full row to `m[1]`, and `*(p + 1) + 2` points to `m[1][2]`, which is `6`.', 1);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('p-hard-07', 'practice', 'hard', 'Undefined Behavior', 'What happens in standard C if signed `int` arithmetic overflows (`INT_MAX + 1`)?', NULL, '["It is guaranteed to wrap around to `INT_MIN`","It saturates at `INT_MAX`","Undefined behavior","It automatically promotes to `long long`"]', 2, 'Unsigned integer arithmetic wraps modulo `2^N`, whereas signed integer overflow is **undefined behavior** in C (so compilers can optimize assuming it never happens).', 0);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('p-hard-08', 'practice', 'hard', 'Preprocessor & Macros', 'What does the `##` token-pasting operator produce here?', '#include <stdio.h>
-#define MAKE_VAR(name, n) name##n
-
-int main(void) {
-    int val2 = 77;
-    printf("%d\n", MAKE_VAR(val, 2));
-    return 0;
-}', '["2","77","Compile error","val2"]', 1, '`##` concatenates tokens `val` and `2` into the identifier `val2`, which prints `77`.', 1);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('p-hard-09', 'practice', 'hard', 'Basics & Types', 'What does `sizeof(''A'')` evaluate to in standard C (not C++) on a 32-bit `int` platform?', '#include <stdio.h>
-
-int main(void) {
-    printf("%zu\n", sizeof(''A''));
-    return 0;
-}', '["1","2","4","8"]', 2, 'Unlike C++, character constants like `''A''` have type `int` in C, so `sizeof(''A'')` equals `sizeof(int)` (`4` on standard 32/64-bit platforms).', 1);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('p-hard-10', 'practice', 'hard', 'Memory Management', 'What is the key guarantee of the `restrict` keyword on a pointer parameter in C99/C11?', 'void copy(int * restrict dst, const int * restrict src, size_t n);', '["The pointer cannot be `NULL`","The pointed-to memory ranges will not alias each other during the function''s lifetime","The memory is allocated on the stack instead of the heap","The pointer becomes thread-local"]', 1, '`restrict` promises the compiler that no other pointer aliases the referenced object, enabling optimizations like vectorization and avoiding redundant reloads.', 0);
+printf("%d", s);', '["6","4","3","5"]', 1, 'Skips 2, adding 0 + 1 + 3 = 4.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pm-13', 'practice', 'medium', 'Control Flow & Loops', 'What is the output?', 'int sum(int n){ return n <= 0 ? 0 : n + sum(n - 1); }
+printf("%d", sum(4));', '["6","10","4","15"]', 1, '4 + 3 + 2 + 1 + 0 = 10.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pm-14', 'practice', 'medium', 'Storage & Files', 'What is the output?', 'int step(void){ static int s = 10; s += 5; return s; }
+printf("%d ", step()); printf("%d", step());', '["15 15","15 20","10 15","20 25"]', 1, 'static local s persists across calls: 15 then 20.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pm-15', 'practice', 'medium', 'Preprocessor & Macros', 'What is the output?', '#define ADD(a,b) a+b
+printf("%d", 2 * ADD(3,4));', '["14","10","11","24"]', 1, '2 * 3 + 4 evaluates as 6 + 4 = 10 due to missing outer parens.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pm-16', 'practice', 'medium', 'Preprocessor & Macros', 'What is the output?', '#define ADD(a,b) ((a)+(b))
+printf("%d", 2 * ADD(3,4));', '["14","10","11","24"]', 0, 'Parentheses keep grouping intact: 2 * (3 + 4) = 14.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pm-17', 'practice', 'medium', 'Structs & Unions', 'What is the output?', 'struct Pair { int a; int b; };
+struct Pair p = { .b = 8, .a = 2 };
+printf("%d", p.a - p.b);', '["6","-6","10","0"]', 1, 'Designated initializers set a = 2 and b = 8, so 2 - 8 = -6.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pm-18', 'practice', 'medium', 'Structs & Unions', 'What is the output?', 'enum Mode { OFF = 2, STANDBY, ACTIVE = 10, ERROR };
+printf("%d %d", STANDBY, ERROR);', '["3 11","2 10","3 4","1 11"]', 0, 'Each unassigned enumerator increments by 1 from the previous value.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pm-19', 'practice', 'medium', 'Arrays & Strings', 'What is the output?', 'int m[2][2] = {{2, 4}, {6, 8}};
+printf("%d", m[0][1] + m[1][0]);', '["6","10","12","14"]', 1, 'm[0][1] is 4 and m[1][0] is 6; 4 + 6 = 10.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pm-20', 'practice', 'medium', 'Pointers', 'What is the output?', 'void swap(int *x, int *y){ int t=*x; *x=*y; *y=t; }
+int a = 3, b = 7; swap(&a, &b); printf("%d%d", a, b);', '["37","73","77","33"]', 1, 'Dereferencing pointers modifies the caller''s a and b.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pm-21', 'practice', 'medium', 'Basics & Types', 'What is the output?', 'printf("%d", -11 / 3);', '["-4","-3","3","-2"]', 1, 'C99+ truncates integer division toward zero (-3.66 -> -3).', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pm-22', 'practice', 'medium', 'Basics & Types', 'What is the output?', 'printf("%d", -11 % 3);', '["2","-2","1","-1"]', 1, 'Remainder keeps the sign of the dividend (-11 = -3*3 + -2).', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pm-23', 'practice', 'medium', 'Operators & Precedence', 'What is the output?', 'int a = 1, b = 0;
+if (a || ++b) { }
+printf("%d", b);', '["0","1","2","-1"]', 0, '|| short-circuits when the left side is true, so ++b is skipped.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pm-24', 'practice', 'medium', 'Arrays & Strings', 'What is the output?', 'printf("%c", "abcdef"[4]);', '["d","e","f","c"]', 1, '0-based indexing on "abcdef" yields ''e'' at index 4.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pm-25', 'practice', 'medium', 'Memory Management', 'What happens when `free(NULL)` is executed in C?', NULL, '["Immediate crash","Compile error","Safe no-op","Memory leak"]', 2, 'The C standard guarantees free(NULL) does nothing safely.', 0);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pm-26', 'practice', 'medium', 'Memory Management', 'Which function resizes an existing heap allocation while preserving its content?', NULL, '["malloc","calloc","realloc","memset"]', 2, 'realloc grows or shrinks a previously allocated block.', 0);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pm-27', 'practice', 'medium', 'Storage & Files', 'Which `fopen` mode opens a file for writing and truncates existing content to zero length?', NULL, '["\"r\"","\"w\"","\"a\"","\"r+\""]', 1, '"w" creates a new file or truncates an existing one.', 0);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pm-28', 'practice', 'medium', 'Structs & Unions', 'How does `typedef struct Node Node;` help C code?', NULL, '["Allows writing `Node` without `struct`","Removes padding","Makes fields private","Allocates on heap"]', 0, 'typedef places Node in the ordinary identifier namespace.', 0);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pm-29', 'practice', 'medium', 'Memory Management', 'Why is `sizeof(ptr)` wrong as the byte count for `malloc(n * sizeof(int))`?', NULL, '["It returns pointer size (4 or 8), not array byte length","sizeof cannot accept pointers","malloc already stores length","It causes division by zero"]', 0, 'sizeof(ptr) measures the pointer variable itself, not the allocated buffer.', 0);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('pm-30', 'practice', 'medium', 'Basics & Types', 'What is the output?', 'printf("%04d", 7);', '["7000","   7","0007","0070"]', 2, '%04d pads with leading zeroes to a minimum width of 4.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('ph-01', 'practice', 'hard', 'Pointers', 'What is the output?', 'int a[] = {4, 8, 12};
+int *p = a;
+int x = *p++;
+printf("%d %d", x, *p);', '["4 8","8 8","4 4","5 8"]', 0, '*p++ reads a[0] (4) then advances p to a[1] (8).', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('ph-02', 'practice', 'hard', 'Pointers', 'What is the output?', 'int a[] = {4, 8};
+int *p = a;
+printf("%d %d", (*p)++, *p);', '["4 5","5 5","4 4","8 8"]', 0, 'Wait: argument eval order in printf is unspecified in C; sequencing separately: first read (*p)++ then read *p.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('ph-03', 'practice', 'hard', 'Pointers', 'What is the output?', 'int a[] = {10, 20, 30};
+int *p = a + 3;
+printf("%d", p[-2]);', '["10","20","30","0"]', 1, 'p points one past the end (index 3); p[-2] is *(p - 2) = a[1] = 20.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('ph-04', 'practice', 'hard', 'Pointers', 'What is the output?', 'int a[6];
+int *p = &a[5];
+int *q = &a[1];
+printf("%td", p - q);', '["16","4","5","3"]', 1, 'Pointer subtraction yields element count (5 - 1 = 4).', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('ph-05', 'practice', 'hard', 'Pointers', 'What is the output?', 'int a[] = {11, 22, 33};
+printf("%d", 1[a]);', '["1","11","22","33"]', 2, '1[a] translates to *(1 + a), which equals a[1] = 22.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('ph-06', 'practice', 'hard', 'Pointers', 'What is the output?', 'int x = 10, y = 20;
+int *p = &x;
+int **pp = &p;
+*pp = &y;
+**pp = 99;
+printf("%d %d", x, y);', '["99 20","10 99","99 99","10 20"]', 1, '*pp redirects p to y, then **pp writes 99 into y.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('ph-07', 'practice', 'hard', 'Pointers', 'What is the output?', 'int sub(int a, int b){ return a - b; }
+int (*op)(int, int) = sub;
+printf("%d", op(9, 4));', '["5","-5","13","0"]', 0, 'Function pointers can be invoked directly via op(9, 4).', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('ph-08', 'practice', 'hard', 'Arrays & Strings', 'What is the output?', 'char s[] = "xy\0z";
+printf("%zu %zu", strlen(s), sizeof(s));', '["4 5","2 5","2 3","3 5"]', 1, 'strlen stops at the embedded ''\0'' (2), while sizeof counts all 5 bytes.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('ph-09', 'practice', 'hard', 'Arrays & Strings', 'What is the output?', 'int m[2][3] = {{1,2,3},{4,5,6}};
+int (*row)[3] = m + 1;
+printf("%d", (*row)[2]);', '["3","4","5","6"]', 3, 'm + 1 points to row 1; (*row)[2] accesses m[1][2] = 6.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('ph-10', 'practice', 'hard', 'Operators & Precedence', 'What is the output?', 'int x = 1;
+printf("%d %d", (int)sizeof(x = 99), x);', '["4 99","4 1","1 99","8 1"]', 1, 'sizeof does not evaluate x = 99 (assuming 4-byte int).', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('ph-11', 'practice', 'hard', 'Basics & Types', 'What is the output?', 'unsigned char u = 250;
+u += 10;
+printf("%u", u);', '["260","4","255","0"]', 1, '8-bit unsigned char wraps modulo 256: 260 % 256 = 4.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('ph-12', 'practice', 'hard', 'Basics & Types', 'What is the output?', 'printf("%d", -5 < 5u);', '["1","0","-1","5"]', 1, '-5 converts to a large unsigned value, so -5 < 5u is false (0).', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('ph-13', 'practice', 'hard', 'Basics & Types', 'What is the output?', 'printf("%d", 020 + 0x10);', '["30","32","36","26"]', 1, 'Octal 020 is 16 and hex 0x10 is 16; 16 + 16 = 32.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('ph-14', 'practice', 'hard', 'Bitwise', 'What is the output?', 'unsigned int v = 20;
+printf("%u", v & -v);', '["0","4","20","16"]', 1, '20 is 10100 in binary; v & -v isolates the lowest set bit (4).', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('ph-15', 'practice', 'hard', 'Bitwise', 'What is the output?', 'int v = 32;
+printf("%d", (v & (v - 1)) == 0);', '["0","1","31","32"]', 1, '32 is a power of two, so v & (v - 1) is 0.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('ph-16', 'practice', 'hard', 'Bitwise', 'What is the output?', 'int n = 15, c = 0;
+while (n) { n &= n - 1; c++; }
+printf("%d", c);', '["3","4","5","15"]', 1, '15 in binary is 1111 (4 set bits).', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('ph-17', 'practice', 'hard', 'Bitwise', 'What is the output?', 'printf("%d", 2 << 1 + 2);', '["6","16","8","12"]', 1, '+ binds tighter than <<: 2 << 3 = 16.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('ph-18', 'practice', 'hard', 'Bitwise', 'What is the output?', 'printf("%d", 8 & 8 == 8);', '["8","1","0","16"]', 2, '== binds before &, giving 8 & 1 = 0.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('ph-19', 'practice', 'hard', 'Control Flow & Loops', 'What is the output?', 'int a = 0, b = 1;
+if (a) if (b) printf("1"); else printf("2");
+printf("3");', '["23","13","3","2"]', 2, 'else pairs with the inner if(b), so when a == 0 neither 1 nor 2 prints.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('ph-20', 'practice', 'hard', 'Control Flow & Loops', 'What is the output?', 'int i = 0;
+while (i < 4) i++;
+printf("%d", i);', '["3","4","5","0"]', 1, 'Loop stops when i reaches 4.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('ph-21', 'practice', 'hard', 'Preprocessor & Macros', 'What is the output?', '#define JOIN(a,b) a##b
+int num3 = 42;
+printf("%d", JOIN(num, 3));', '["3","42","0","Error"]', 1, '## pastes tokens into identifier num3.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('ph-22', 'practice', 'hard', 'Preprocessor & Macros', 'What is the output?', '#define S(x) #x
+printf("%s", S(a*b));', '["a*b","x","ab","Error"]', 0, '# turns argument tokens literally into "a*b".', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('ph-23', 'practice', 'hard', 'Preprocessor & Macros', 'What is the output?', '#define N 5
+#define S1(x) #x
+#define S2(x) S1(x)
+printf("%s", S2(N));', '["N","5","S1","Error"]', 1, 'Two-level indirection expands N to 5 before stringizing.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('ph-24', 'practice', 'hard', 'Control Flow & Loops', 'What is the output?', 'int f(int n){ return n ? (n % 10) * f(n / 10) : 1; }
+printf("%d", f(234));', '["9","24","1","234"]', 1, 'Recursive digit product: 2 * 3 * 4 = 24.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('ph-25', 'practice', 'hard', 'Control Flow & Loops', 'What is the output?', 'void g(int n){ if (n > 3) return; printf("%d", n); g(n + 1); }
+g(1);', '["321","123","1234","3"]', 1, 'Prints before recursing: 1, 2, 3.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('ph-26', 'practice', 'hard', 'Undefined Behavior', 'What is the standard C classification of `int x = 1; int y = x++ + ++x;`?', NULL, '["Always 4","Always 5","Undefined behavior","Syntax error"]', 2, 'Two unsequenced modifications to x in one full expression trigger undefined behavior.', 0);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('ph-27', 'practice', 'hard', 'Undefined Behavior', 'What happens in standard C if you dereference a dangling pointer to freed heap memory?', NULL, '["Always reads 0","Undefined behavior","Automatically re-allocates","Throws a C++ exception"]', 1, 'Using a pointer after free() ends its lifetime is undefined behavior.', 0);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('ph-28', 'practice', 'hard', 'Pointers', 'In `int * const p = &x;`, what cannot be changed?', NULL, '["The value of x via *p","The pointer p itself","Both x and p","Nothing"]', 1, '`int * const p` is a constant pointer to a mutable int.', 0);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('ph-29', 'practice', 'hard', 'Memory Management', 'What does the `restrict` qualifier promise on two pointer parameters?', NULL, '["Pointers are non-NULL","Memory blocks do not overlap/alias","Memory is read-only","Allocated on stack"]', 1, 'restrict lets the compiler assume no aliasing between pointers.', 0);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('ph-30', 'practice', 'hard', 'Memory Management', 'What is the `sizeof(struct Flex)` when `struct Flex { int count; char items[]; };` (with 4-byte `int`)?', NULL, '["0","4","5","8"]', 1, 'A flexible array member adds 0 bytes to sizeof(struct Flex).', 1);

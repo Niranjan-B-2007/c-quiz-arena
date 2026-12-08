@@ -6,7 +6,7 @@
     <title>C Quiz Arena — C11 Programming Challenge</title>
     <meta
       name="description"
-      content="Timed C11 programming quiz across Easy, Medium, and Hard rounds with server-verified scoring and a global leaderboard."
+      content="Master C programming across 3 escalating timed rounds (30s, 20s, 12s), unlock Practice and Boss sets, earn XP and badges, and climb the global leaderboard."
     />
     <link
       rel="icon"
@@ -23,6 +23,7 @@
   </head>
   <body>
     <a class="skip-link" href="#main-content">Skip to main content</a>
+    <canvas id="confetti-canvas" class="confetti-canvas" aria-hidden="true"></canvas>
 
     <div class="app-shell">
       <header class="topbar">
@@ -31,16 +32,20 @@
           <span class="brand-title">C Quiz Arena</span>
         </button>
 
-        <span class="mono-tag" id="gate-locked-status">Entry Gate</span>
-
-        <nav class="topbar-nav hidden" id="topbar-nav" aria-label="Primary">
+        <nav class="topbar-nav" aria-label="Primary">
           <button class="nav-btn active" data-nav="home" type="button">Arena</button>
-          <button class="nav-btn" data-nav="practice" type="button">Practice</button>
-          <button class="nav-btn" data-nav="leaderboard" type="button">Standings</button>
-          <button class="nav-btn" id="switch-handle-btn" type="button" title="Switch player handle">
-            Switch
+          <button class="nav-btn" data-nav="practice" type="button" id="nav-practice-btn">
+            Practice <span class="lock-pill" id="nav-practice-lock">Locked</span>
           </button>
+          <button class="nav-btn" data-nav="leaderboard" type="button">Standings</button>
         </nav>
+
+        <div class="topbar-tools">
+          <span class="xp-pill" id="topbar-xp" title="Total XP &amp; ranked clears">0 XP</span>
+          <button class="btn btn-ghost btn-sm" id="sound-toggle-btn" type="button" aria-pressed="false">
+            Sound: On
+          </button>
+        </div>
       </header>
 
       <div id="portable-bar" class="portable-bar hidden" role="status">
@@ -49,168 +54,187 @@
       </div>
 
       <main id="main-content" class="main-content">
-        <!-- OPENING SCREEN: ENTRY GATE (PLAYER NAME + 1 LITE CS/C QUESTION) -->
-        <section id="view-gate" class="view active">
-          <div class="gate-layout">
-            <form id="gate-entry-form" class="gate-card" novalidate>
-              <div class="eyebrow">Step 1 · Entry gate</div>
-              <h1>Enter your handle &amp; clear the warm-up.</h1>
-              <p class="lead">
-                Answer one quick C/computing trivia question to unlock the Arena, Practice mode, and Standings.
-              </p>
-
-              <div class="field-group">
-                <label class="field-label" for="gate-player-name">Player handle</label>
-                <input
-                  id="gate-player-name"
-                  name="playerName"
-                  type="text"
-                  minlength="2"
-                  maxlength="24"
-                  placeholder="ptr_wizard"
-                  autocomplete="nickname"
-                  required
-                />
-                <p class="field-hint">2–24 characters. Shown on the global standings board.</p>
-              </div>
-
-              <div class="gate-question-block">
-                <div class="gate-q-head">
-                  <span class="field-label">Lite entry question</span>
-                  <button class="text-link" type="button" id="gate-refresh-btn">New question</button>
-                </div>
-                <h2 class="question-prompt" id="gate-prompt">Loading entry question...</h2>
-                <div class="options-grid" id="gate-options" role="radiogroup" aria-label="Entry question choices"></div>
-              </div>
-
-              <p id="gate-feedback" class="inline-error hidden" role="alert"></p>
-
-              <div class="gate-submit-row">
-                <button class="btn btn-primary" type="submit" id="gate-submit-btn">
-                  Unlock &amp; Enter Arena
-                </button>
-                <span class="field-hint">Pick 1–4, then submit</span>
-              </div>
-            </form>
-
-            <aside class="gate-aside" aria-label="Arena format overview">
-              <div class="telemetry-head">
-                <h2>Inside the Arena</h2>
-                <span class="mono-tag">30 Q total</span>
-              </div>
-
-              <div class="pipeline-vertical">
-                <div class="stage-item">
-                  <span class="stage-num">01</span>
-                  <div class="stage-meta">
-                    <strong>Round 1 · Easy</strong>
-                    <span>10 questions · 20s per question</span>
-                  </div>
-                </div>
-                <div class="stage-item">
-                  <span class="stage-num">02</span>
-                  <div class="stage-meta">
-                    <strong>Round 2 · Medium</strong>
-                    <span>10 questions · 15s per question</span>
-                  </div>
-                </div>
-                <div class="stage-item">
-                  <span class="stage-num">03</span>
-                  <div class="stage-meta">
-                    <strong>Round 3 · Hard</strong>
-                    <span>10 questions · 10s per question</span>
-                  </div>
-                </div>
-              </div>
-
-              <ul class="aside-facts">
-                <li>Explanations ("Why") after every round</li>
-                <li>Speed + consecutive streak bonuses</li>
-                <li>Topic weak-spot breakdown at finish</li>
-                <li>Untimed practice bank included</li>
-              </ul>
-            </aside>
-          </div>
-        </section>
-
-        <!-- UNLOCKED ARENA LOBBY -->
-        <section id="view-home" class="view">
-          <div class="lobby-grid">
-            <div class="lobby-primary">
-              <div class="eyebrow" id="arena-handle-eyebrow">Verified handle</div>
-              <h1>Ready for Round 1.</h1>
-              <p class="lead">
-                Everyone plays all 3 rounds (30 questions total). Timers start only after you launch Round 1.
-              </p>
-
-              <div class="pipeline-strip" aria-label="Round progression">
-                <div class="stage-item">
-                  <span class="stage-num">01</span>
-                  <div class="stage-meta">
-                    <strong>Easy</strong>
-                    <span>10 Q · 20s each</span>
-                  </div>
-                </div>
-                <span class="stage-sep" aria-hidden="true">→</span>
-                <div class="stage-item">
-                  <span class="stage-num">02</span>
-                  <div class="stage-meta">
-                    <strong>Medium</strong>
-                    <span>10 Q · 15s each</span>
-                  </div>
-                </div>
-                <span class="stage-sep" aria-hidden="true">→</span>
-                <div class="stage-item">
-                  <span class="stage-num">03</span>
-                  <div class="stage-meta">
-                    <strong>Hard</strong>
-                    <span>10 Q · 10s each</span>
-                  </div>
-                </div>
-              </div>
-
-              <div class="lobby-actions">
-                <button class="btn btn-primary" type="button" id="start-ranked-btn">
-                  Start Ranked Arena
-                </button>
-                <button class="btn btn-ghost" type="button" id="go-practice-btn">
-                  Open untimed practice
-                </button>
-              </div>
-              <p id="start-error" class="inline-error hidden" role="alert"></p>
+        <!-- SCROLL-STORY LANDING PAGE -->
+        <section id="view-home" class="view active">
+          <!-- Story 1: Animated Title + Skip Intro -->
+          <div class="story-hero reveal-block">
+            <div class="hero-top-row">
+              <div class="eyebrow">ANSI C11 · GCC-verified · 150 Ranked + 105 Practice/Boss</div>
+              <button class="btn btn-ghost btn-sm" type="button" id="skip-intro-btn">
+                Skip intro ↓
+              </button>
             </div>
 
-            <aside class="lobby-telemetry" aria-label="Leaderboard snapshot">
-              <div class="telemetry-head">
-                <h2>Live standings</h2>
-                <button class="text-link" type="button" id="go-leaderboard-btn">All runs →</button>
-              </div>
+            <h1 class="animated-title">
+              <span class="title-line">Compile your instincts.</span>
+              <span class="title-line accent-line">Beat the shrinking clock.</span>
+            </h1>
 
-              <div class="telemetry-kpis">
-                <div class="kpi-row">
-                  <span class="kpi-label">Top score</span>
-                  <div class="kpi-val-wrap">
-                    <strong class="kpi-val" id="highlight-top-score">—</strong>
-                    <span class="kpi-sub" id="highlight-top-player">No runs recorded</span>
+            <p class="lead">
+              Three progressive rounds of C programming—30s Easy, 20s Medium, 12s Hard. Every answer is checked on the server, explained after each round, and ranked globally.
+            </p>
+          </div>
+
+          <!-- Story 2: Launch Video (muted, tap for sound) -->
+          <div class="story-video-card reveal-block" id="story-video-section">
+            <div class="video-head">
+              <div>
+                <span class="eyebrow">Launch Reel</span>
+                <h2>See the Arena in 20 seconds</h2>
+              </div>
+              <button class="btn btn-ghost btn-sm" type="button" id="video-sound-btn" aria-pressed="false">
+                Tap for sound
+              </button>
+            </div>
+
+            <div class="video-frame" id="video-frame">
+              <video
+                id="launch-video"
+                src="/brag.mp4"
+                poster="/brag-poster.jpg"
+                autoplay
+                muted
+                loop
+                playsinline
+                preload="metadata"
+              ></video>
+              <div class="video-fallback hidden" id="video-fallback">
+                <span class="mono-tag">brag.mp4 preview</span>
+                <p class="muted">Launch video will play here once rendered.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Story 3: Level Cards (Easy / Medium / Hard + Unlocks) -->
+          <section class="story-section reveal-block" aria-labelledby="levels-heading">
+            <div class="section-head">
+              <div>
+                <span class="eyebrow">Progression</span>
+                <h2 id="levels-heading">Three timed rounds, plus server-locked drills</h2>
+              </div>
+            </div>
+
+            <div class="level-grid">
+              <article class="level-card easy">
+                <div class="level-head">
+                  <span class="round-tag">ROUND 01 · EASY</span>
+                  <span class="mono-tag">30s / question</span>
+                </div>
+                <h3>Core C Syntax</h3>
+                <p class="muted">Types, printf/scanf, operators, conditionals, loops, and basic strings from a 50-question pool.</p>
+                <div class="level-foot">10 random questions · 100 base pts</div>
+              </article>
+
+              <article class="level-card medium">
+                <div class="level-head">
+                  <span class="round-tag medium">ROUND 02 · MEDIUM</span>
+                  <span class="mono-tag">20s / question</span>
+                </div>
+                <h3>Pointers &amp; Memory</h3>
+                <p class="muted">Pointer basics, bitwise ops, static locals, structs, unions, and heap allocation from 50 questions.</p>
+                <div class="level-foot">10 random questions · 150 base pts</div>
+              </article>
+
+              <article class="level-card hard">
+                <div class="level-head">
+                  <span class="round-tag hard">ROUND 03 · HARD</span>
+                  <span class="mono-tag">12s / question</span>
+                </div>
+                <h3>Systems &amp; Edge Cases</h3>
+                <p class="muted">Double pointers, macro expansion, precedence traps, signed/unsigned rules, and UB awareness.</p>
+                <div class="level-foot">10 random questions · 200 base pts</div>
+              </article>
+            </div>
+
+            <div class="unlock-strip">
+              <div class="unlock-box" id="card-practice-status">
+                <strong>Untimed Practice (90 Q)</strong>
+                <span id="card-practice-sub">Unlocks after 1 ranked completion</span>
+              </div>
+              <div class="unlock-box" id="card-boss-status">
+                <strong>Boss Set (15 Q)</strong>
+                <span id="card-boss-sub">Unlocks after 3 ranked completions</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Story 4: Top 5 Global Standings + Player Badges -->
+          <section class="story-section reveal-block" aria-labelledby="top5-heading">
+            <div class="top5-grid">
+              <div class="panel-card">
+                <div class="telemetry-head">
+                  <h2 id="top5-heading">Top 5 standings</h2>
+                  <button class="text-link" type="button" id="go-leaderboard-btn">Full board →</button>
+                </div>
+
+                <div class="telemetry-kpis">
+                  <div class="kpi-row">
+                    <span class="kpi-label">Top score</span>
+                    <div class="kpi-val-wrap">
+                      <strong class="kpi-val" id="highlight-top-score">—</strong>
+                      <span class="kpi-sub" id="highlight-top-player">No runs recorded</span>
+                    </div>
+                  </div>
+                  <div class="kpi-row">
+                    <span class="kpi-label">Fastest clear</span>
+                    <div class="kpi-val-wrap">
+                      <strong class="kpi-val" id="highlight-best-time">—</strong>
+                      <span class="kpi-sub" id="highlight-best-player">No runs recorded</span>
+                    </div>
                   </div>
                 </div>
-                <div class="kpi-row">
-                  <span class="kpi-label">Best time</span>
-                  <div class="kpi-val-wrap">
-                    <strong class="kpi-val" id="highlight-best-time">—</strong>
-                    <span class="kpi-sub" id="highlight-best-player">No runs recorded</span>
-                  </div>
-                </div>
-              </div>
 
-              <div class="mini-board-wrap">
-                <div class="mini-board-label">Top 5</div>
                 <ol class="mini-board" id="home-mini-board">
                   <li class="mini-empty">No completed runs yet.</li>
                 </ol>
               </div>
-            </aside>
-          </div>
+
+              <div class="panel-card" id="profile-panel">
+                <div class="telemetry-head">
+                  <h2>Your profile &amp; badges</h2>
+                  <span class="mono-tag" id="profile-runs-tag">0 ranked runs</span>
+                </div>
+                <p class="muted" id="profile-summary-line">
+                  Remembered automatically on this device. Finish ranked quizzes to earn XP and unlock badges.
+                </p>
+                <div class="badges-grid" id="home-badges-grid"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Story 5: Name Entry & Start -->
+          <section class="story-entry-card reveal-block" id="entry-section" aria-labelledby="entry-heading">
+            <div class="eyebrow">Ready to compile</div>
+            <h2 id="entry-heading">Claim your unique handle &amp; start</h2>
+            <p class="muted" id="returning-banner">
+              Pick a unique name (2–24 chars). Returning devices are recognized automatically.
+            </p>
+
+            <form id="start-ranked-form" class="entry-form" novalidate>
+              <div class="field-group">
+                <label class="field-label" for="player-name">Unique player handle</label>
+                <div class="input-row">
+                  <input
+                    id="player-name"
+                    name="playerName"
+                    type="text"
+                    minlength="2"
+                    maxlength="24"
+                    placeholder="ptr_wizard"
+                    autocomplete="nickname"
+                    required
+                  />
+                  <button class="btn btn-primary" type="submit" id="start-ranked-btn">
+                    Start Ranked Arena
+                  </button>
+                  <button class="btn btn-ghost" type="button" id="go-practice-btn">
+                    Practice Mode
+                  </button>
+                </div>
+              </div>
+              <p id="start-error" class="inline-error hidden" role="alert"></p>
+            </form>
+          </section>
         </section>
 
         <!-- ACTIVE RANKED QUIZ -->
@@ -224,7 +248,7 @@
             <div class="hud-group">
               <span class="hud-chip accent" id="quiz-score">0 pts</span>
               <span class="hud-chip" id="quiz-streak">Streak 0</span>
-              <span class="timer-readout" id="quiz-timer-text">20.0s</span>
+              <span class="timer-readout" id="quiz-timer-text">30.0s</span>
             </div>
           </div>
 
@@ -251,7 +275,7 @@
               <p id="review-subtitle" class="muted"></p>
             </div>
             <button class="btn btn-primary" type="button" id="next-round-btn">
-              Start Round 2 (15s/q)
+              Start Round 2 (20s/q)
             </button>
           </div>
 
@@ -275,6 +299,7 @@
               </div>
               <div class="results-actions">
                 <button class="btn btn-primary" type="button" id="play-again-btn">Play again</button>
+                <button class="btn btn-ghost" type="button" id="results-practice-btn">Open Practice</button>
                 <button class="btn btn-ghost" type="button" id="results-leaderboard-btn">Standings</button>
               </div>
             </div>
@@ -297,12 +322,13 @@
                 <strong id="res-rank">#—</strong>
               </div>
               <div class="metric-box">
-                <span>Max streak</span>
-                <strong id="res-streak">0</strong>
+                <span>XP earned</span>
+                <strong id="res-xp">+0 XP</strong>
               </div>
             </div>
 
             <div class="round-split" id="res-round-split"></div>
+            <div class="new-badges-banner hidden" id="res-new-badges"></div>
           </div>
 
           <div class="panel-card">
@@ -321,47 +347,63 @@
           </div>
         </section>
 
-        <!-- UNTIMED PRACTICE MODE -->
+        <!-- UNTIMED PRACTICE & BOSS MODE -->
         <section id="view-practice" class="view">
-          <div class="panel-card practice-toolbar">
-            <div>
-              <h2>Untimed practice</h2>
-              <p class="muted">Separate question set · Instant explanations · Keys 1–4</p>
-            </div>
-            <div class="practice-filters">
-              <select id="practice-difficulty" aria-label="Filter by difficulty">
-                <option value="all">All difficulties</option>
-                <option value="easy">Easy</option>
-                <option value="medium">Medium</option>
-                <option value="hard">Hard</option>
-              </select>
-              <select id="practice-topic" aria-label="Filter by topic">
-                <option value="all">All topics</option>
-              </select>
-              <button class="btn btn-ghost" type="button" id="practice-reload-btn">Shuffle</button>
-            </div>
+          <div id="practice-locked-card" class="panel-card hidden">
+            <div class="eyebrow">Server-enforced unlock</div>
+            <h2>Untimed Practice is locked</h2>
+            <p class="muted" id="practice-locked-msg">
+              Finish 1 full Ranked Arena run first to unlock all 90 Untimed Practice questions (and 3 ranked runs to unlock the 15-question Boss Set).
+            </p>
+            <button class="btn btn-primary" type="button" id="locked-start-ranked-btn">
+              Go to Ranked Arena
+            </button>
           </div>
 
-          <div class="question-card" id="practice-card">
-            <div class="quiz-hud">
-              <div class="hud-group">
-                <span class="round-tag" id="practice-diff-badge">EASY</span>
-                <span class="hud-chip" id="practice-topic-badge">Topic</span>
-                <span class="hud-chip" id="practice-counter">1 / 1</span>
+          <div id="practice-unlocked-wrap">
+            <div class="panel-card practice-toolbar">
+              <div>
+                <h2>Untimed practice &amp; Boss set</h2>
+                <p class="muted" id="practice-subtitle">
+                  Separate question bank · Instant explanations · +10 XP per correct (+25 XP Boss)
+                </p>
               </div>
-              <div class="hud-group">
-                <span class="hud-chip accent" id="practice-score">0 / 0</span>
+              <div class="practice-filters">
+                <select id="practice-difficulty" aria-label="Filter by difficulty">
+                  <option value="all">All Practice (90)</option>
+                  <option value="easy">Easy (30)</option>
+                  <option value="medium">Medium (30)</option>
+                  <option value="hard">Hard (30)</option>
+                  <option value="boss" id="boss-option">Boss Set (15 · Locked)</option>
+                </select>
+                <select id="practice-topic" aria-label="Filter by topic">
+                  <option value="all">All topics</option>
+                </select>
+                <button class="btn btn-ghost" type="button" id="practice-reload-btn">Shuffle</button>
               </div>
             </div>
 
-            <h2 class="question-prompt" id="practice-prompt">Loading practice questions...</h2>
-            <pre class="code-block hidden" id="practice-code-wrap"><code id="practice-code"></code></pre>
-            <div class="options-grid" id="practice-options"></div>
+            <div class="question-card" id="practice-card">
+              <div class="quiz-hud">
+                <div class="hud-group">
+                  <span class="round-tag" id="practice-diff-badge">EASY</span>
+                  <span class="hud-chip" id="practice-topic-badge">Topic</span>
+                  <span class="hud-chip" id="practice-counter">1 / 1</span>
+                </div>
+                <div class="hud-group">
+                  <span class="hud-chip accent" id="practice-score">0 / 0</span>
+                </div>
+              </div>
 
-            <div class="practice-explanation hidden" id="practice-explanation">
-              <strong id="practice-exp-title"></strong>
-              <p id="practice-exp-body"></p>
-              <button class="btn btn-primary" type="button" id="practice-next-btn">Next question →</button>
+              <h2 class="question-prompt" id="practice-prompt">Loading practice questions...</h2>
+              <pre class="code-block hidden" id="practice-code-wrap"><code id="practice-code"></code></pre>
+              <div class="options-grid" id="practice-options"></div>
+
+              <div class="practice-explanation hidden" id="practice-explanation">
+                <strong id="practice-exp-title"></strong>
+                <p id="practice-exp-body"></p>
+                <button class="btn btn-primary" type="button" id="practice-next-btn">Next question →</button>
+              </div>
             </div>
           </div>
         </section>
