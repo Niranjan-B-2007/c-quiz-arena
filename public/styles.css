@@ -459,7 +459,7 @@ h3 {
 }
 
 .motif-code-block {
-  min-height: 180px;
+  min-height: 196px;
   margin-bottom: 12px;
 }
 
@@ -1585,14 +1585,14 @@ h3 {
     gap: 24px;
   }
 
-  .motif-pin-col {
+  body:not(.gsap-pin-active) .motif-pin-col {
     position: sticky;
     top: 86px;
   }
 
   .motif-steps-col {
-    gap: 44px;
-    padding: 18px 0 36px;
+    gap: 96px;
+    padding: var(--motif-step-pad-top, 24px) 0 var(--motif-step-pad-bottom, 36px);
   }
 
   .little-cards-grid {

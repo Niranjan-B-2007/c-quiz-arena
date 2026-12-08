@@ -265,6 +265,14 @@ function showView(name) {
     const isHomeFamily = name === "home" || name === "quiz" || name === "round-review" || name === "results";
     btn.classList.toggle("active", target === (isHomeFamily ? "home" : name));
   });
+
+  if (name === "home" && window.innerWidth >= 820 && window.ScrollTrigger) {
+    requestAnimationFrame(() => {
+      updateMotifLayout();
+      window.ScrollTrigger.refresh();
+      syncClosestStageToCard();
+    });
+  }
 }
 
 async function apiJson(url, options = {}) {
@@ -992,7 +1000,10 @@ function setMotifStage(stageKey) {
   if (fileEl) fileEl.textContent = cfg.filename;
   if (pillEl) pillEl.textContent = cfg.pill;
   if (cmdEl) cmdEl.textContent = cfg.cmd;
-  if (codeEl) renderHighlightedCCode(codeEl, cfg.code);
+  if (codeEl) {
+    window.gsap?.killTweensOf?.(codeEl);
+    renderHighlightedCCode(codeEl, cfg.code);
+  }
 
   document.querySelectorAll(".pipe-node[data-pipe]").forEach((n) => {
     n.classList.toggle("active", n.dataset.pipe === stageKey);
@@ -1005,8 +1016,59 @@ function setMotifStage(stageKey) {
   });
 
   if (!state.reducedMotion && window.gsap && codeEl) {
-    window.gsap.fromTo(codeEl, { opacity: 0.4, y: 6 }, { opacity: 1, y: 0, duration: 0.28, ease: "power2.out" });
+    window.gsap.fromTo(codeEl, { opacity: 0.4, y: 6 }, { opacity: 1, y: 0, duration: 0.24, ease: "power2.out" });
   }
+}
+
+function getMotifGeometry() {
+  const bar = $("app-topbar");
+  const card = $("motif-card");
+  const barBottom = bar ? Math.ceil(bar.getBoundingClientRect().bottom) : 74;
+  const cardH = card ? card.offsetHeight : 440;
+  const pinnedTop = Math.max(barBottom + 16, Math.round(barBottom + (window.innerHeight - barBottom - cardH) / 2));
+  return {
+    pinnedTop,
+    cardH,
+    cardCenterY: pinnedTop + cardH / 2,
+  };
+}
+
+function updateMotifLayout() {
+  const stepsCol = document.querySelector(".motif-steps-col");
+  const card = $("motif-card");
+  const step1 = $("step-write");
+  const step4 = $("step-run");
+  if (!stepsCol || !card || !step1 || !step4 || window.innerWidth < 820) return;
+
+  const cardH = card.offsetHeight;
+  const padTop = Math.max(16, Math.round((cardH - step1.offsetHeight) / 2));
+  const padBottom = Math.max(16, Math.round((cardH - step4.offsetHeight) / 2));
+  stepsCol.style.setProperty("--motif-step-pad-top", `${padTop}px`);
+  stepsCol.style.setProperty("--motif-step-pad-bottom", `${padBottom}px`);
+}
+
+function syncClosestStageToCard() {
+  if (window.innerWidth < 820) return;
+  const card = $("motif-card");
+  const steps = Array.from(document.querySelectorAll(".story-step[data-stage]"));
+  if (!card || !steps.length) return;
+
+  const cardRect = card.getBoundingClientRect();
+  if (cardRect.height === 0) return;
+  const cardCenterY = cardRect.top + cardRect.height / 2;
+
+  let bestStage = steps[0].dataset.stage;
+  let bestDist = Infinity;
+  for (const stepEl of steps) {
+    const r = stepEl.getBoundingClientRect();
+    const stepCenterY = r.top + r.height / 2;
+    const dist = Math.abs(stepCenterY - cardCenterY);
+    if (dist < bestDist) {
+      bestDist = dist;
+      bestStage = stepEl.dataset.stage;
+    }
+  }
+  setMotifStage(bestStage);
 }
 
 function setupScrollStory() {
@@ -1016,14 +1078,24 @@ function setupScrollStory() {
     btn.addEventListener("click", () => {
       const targetStage = btn.dataset.stageBtn;
       setMotifStage(targetStage);
-      const stepEl = document.getElementById(`step-${targetStage}`);
-      if (stepEl && window.innerWidth < 820) {
-        stepEl.scrollIntoView({ behavior: state.reducedMotion ? "auto" : "smooth", block: "nearest" });
+      if (window.innerWidth >= 820) {
+        const stepEl = document.getElementById(`step-${targetStage}`);
+        if (stepEl) {
+          updateMotifLayout();
+          const { cardCenterY } = getMotifGeometry();
+          const rect = stepEl.getBoundingClientRect();
+          const stepCenterY = rect.top + rect.height / 2;
+          const targetScrollY = Math.max(0, window.scrollY + (stepCenterY - cardCenterY));
+          window.scrollTo({
+            top: targetScrollY,
+            behavior: state.reducedMotion ? "auto" : "smooth",
+          });
+        }
       }
     });
   });
 
-  if (window.gsap && window.ScrollTrigger && !state.reducedMotion) {
+  if (window.gsap && window.ScrollTrigger) {
     window.gsap.registerPlugin(window.ScrollTrigger);
     const mm = window.gsap.matchMedia();
 
@@ -1032,32 +1104,92 @@ function setupScrollStory() {
     });
 
     mm.add("(min-width: 820px)", () => {
+      document.body.classList.add("gsap-pin-active");
+      updateMotifLayout();
+
+      const onRefreshInit = () => updateMotifLayout();
+      window.ScrollTrigger.addEventListener("refreshInit", onRefreshInit);
+      window.ScrollTrigger.addEventListener("refresh", syncClosestStageToCard);
+
+      const pinST = window.ScrollTrigger.create({
+        id: "motif-card-pin",
+        trigger: ".motif-stage",
+        pin: "#motif-card",
+        pinSpacing: false,
+        start: () => `top ${getMotifGeometry().pinnedTop}px`,
+        endTrigger: "#step-run",
+        end: () => `center ${getMotifGeometry().cardCenterY}px`,
+        invalidateOnRefresh: true,
+        onEnter: syncClosestStageToCard,
+        onLeave: syncClosestStageToCard,
+        onEnterBack: syncClosestStageToCard,
+        onLeaveBack: syncClosestStageToCard,
+        onUpdate: syncClosestStageToCard,
+      });
+
       document.querySelectorAll(".story-step[data-stage]").forEach((stepEl) => {
         window.ScrollTrigger.create({
+          id: `motif-step-${stepEl.dataset.stage}`,
           trigger: stepEl,
-          start: "top 58%",
-          end: "bottom 42%",
-          onEnter: () => setMotifStage(stepEl.dataset.stage),
-          onEnterBack: () => setMotifStage(stepEl.dataset.stage),
+          start: () => `top ${getMotifGeometry().cardCenterY + 220}px`,
+          end: () => `bottom ${getMotifGeometry().cardCenterY - 220}px`,
+          invalidateOnRefresh: true,
+          onEnter: syncClosestStageToCard,
+          onEnterBack: syncClosestStageToCard,
+          onLeave: syncClosestStageToCard,
+          onLeaveBack: syncClosestStageToCard,
+          onUpdate: syncClosestStageToCard,
         });
       });
 
-      window.gsap.utils.toArray(".little-card").forEach((card, i) => {
-        window.gsap.from(card, {
-          opacity: 0,
-          y: 18,
-          duration: 0.45,
-          delay: (i % 3) * 0.06,
-          ease: "power2.out",
-          scrollTrigger: { trigger: card, start: "top 90%", once: true },
+      if (!state.reducedMotion) {
+        window.gsap.utils.toArray(".little-card").forEach((card, i) => {
+          window.gsap.from(card, {
+            opacity: 0,
+            y: 18,
+            duration: 0.45,
+            delay: (i % 3) * 0.06,
+            ease: "power2.out",
+            scrollTrigger: { trigger: card, start: "top 90%", once: true },
+          });
         });
+      }
+
+      syncClosestStageToCard();
+      requestAnimationFrame(() => {
+        updateMotifLayout();
+        window.ScrollTrigger.refresh();
+        syncClosestStageToCard();
       });
+
+      return () => {
+        document.body.classList.remove("gsap-pin-active");
+        window.ScrollTrigger.removeEventListener("refreshInit", onRefreshInit);
+        window.ScrollTrigger.removeEventListener("refresh", syncClosestStageToCard);
+        const stepsCol = document.querySelector(".motif-steps-col");
+        if (stepsCol) {
+          stepsCol.style.removeProperty("--motif-step-pad-top");
+          stepsCol.style.removeProperty("--motif-step-pad-bottom");
+        }
+        pinST.kill();
+      };
     });
+
+    const settleLayout = () => {
+      if (window.innerWidth >= 820) {
+        updateMotifLayout();
+        window.ScrollTrigger.refresh();
+        syncClosestStageToCard();
+      }
+    };
+    window.addEventListener("load", settleLayout);
+    document.fonts?.ready?.then(settleLayout);
   } else if ("IntersectionObserver" in window && !state.reducedMotion) {
     const obs = new IntersectionObserver(
       (entries) => {
+        if (window.innerWidth < 820) return;
         for (const entry of entries) {
-          if (entry.isIntersecting) setMotifStage(entry.target.dataset.stage);
+          if (entry.isIntersecting) syncClosestStageToCard();
         }
       },
       { threshold: 0.5 }
