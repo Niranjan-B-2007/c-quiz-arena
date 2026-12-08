@@ -259,7 +259,7 @@ async function apiJson(url, options = {}) {
 function renderProfileState() {
   const p = state.profile;
   $("topbar-xp").textContent = `${p.xp} XP`;
-  $("profile-runs-tag").textContent = `${p.rankedCompleted} ranked ${p.rankedCompleted === 1 ? "run" : "runs"}`;
+  $("profile-runs-tag").textContent = `${p.rankedCompleted} ${p.rankedCompleted === 1 ? "quiz finished" : "quizzes finished"}`;
 
   const navLock = $("nav-practice-lock");
   navLock.textContent = p.practiceUnlocked ? "Open" : "Locked";
@@ -269,26 +269,26 @@ function renderProfileState() {
   pBox.classList.toggle("unlocked", p.practiceUnlocked);
   $("card-practice-sub").textContent = p.practiceUnlocked
     ? "Unlocked"
-    : `${p.rankedCompleted} / 1 ranked runs`;
+    : `${p.rankedCompleted} / 1 quizzes`;
 
   const bBox = $("card-boss-status");
   bBox.classList.toggle("unlocked", p.bossUnlocked);
   $("card-boss-sub").textContent = p.bossUnlocked
     ? "Unlocked"
-    : `${p.rankedCompleted} / 3 ranked runs`;
+    : `${p.rankedCompleted} / 3 quizzes`;
 
   const bossOpt = $("boss-option");
   if (bossOpt) {
     bossOpt.textContent = p.bossUnlocked
       ? "Boss Set (15 · Unlocked)"
-      : `Boss Set (15 · Need ${Math.max(0, 3 - p.rankedCompleted)} more ranked)`;
+      : `Boss Set (15 · Finish ${Math.max(0, 3 - p.rankedCompleted)} more quiz)`;
     bossOpt.disabled = !p.bossUnlocked;
   }
 
   if (p.registered && p.playerName) {
     $("player-name").value = p.playerName;
     localStorage.setItem(HANDLE_KEY, p.playerName);
-    $("returning-banner").textContent = `Welcome back, ${p.playerName} — ${p.xp} XP, ${p.rankedCompleted} ranked runs completed.`;
+    $("returning-banner").textContent = `Welcome back, ${p.playerName} — ${p.xp} XP, ${p.rankedCompleted} ${p.rankedCompleted === 1 ? "quiz" : "quizzes"} finished.`;
     $("profile-summary-line").textContent = `Signed in on this device as ${p.playerName}.`;
   }
 
@@ -901,9 +901,11 @@ function nextPracticeQuestion() {
 /* ---------------- SCROLL REVEAL & VIDEO ---------------- */
 
 function setupScrollStory() {
-  const blocks = document.querySelectorAll(".reveal-block");
+  const scrollTargets = document.querySelectorAll(
+    ".reveal-block, .scroll-rising, .highlight-sweep, .level-card"
+  );
   if (state.reducedMotion || !("IntersectionObserver" in window)) {
-    blocks.forEach((b) => b.classList.add("in-view"));
+    scrollTargets.forEach((el) => el.classList.add("in-view"));
   } else {
     const obs = new IntersectionObserver(
       (entries) => {
@@ -914,9 +916,37 @@ function setupScrollStory() {
           }
         }
       },
-      { threshold: 0.08 }
+      { threshold: 0.12 }
     );
-    blocks.forEach((b) => obs.observe(b));
+    scrollTargets.forEach((el) => obs.observe(el));
+  }
+
+  const demoEditor = document.querySelector(".demo-editor-window");
+  if (demoEditor && !state.reducedMotion) {
+    let parallaxTicking = false;
+    const updateParallax = () => {
+      parallaxTicking = false;
+      if (window.innerWidth <= 860 || state.activeView !== "home") {
+        demoEditor.style.setProperty("--scroll-shift", "0px");
+        return;
+      }
+      const rect = demoEditor.getBoundingClientRect();
+      const viewportCenter = window.innerHeight / 2;
+      const elementCenter = rect.top + rect.height / 2;
+      const offsetRatio = (viewportCenter - elementCenter) / Math.max(window.innerHeight, 1);
+      const shift = Math.max(-14, Math.min(14, offsetRatio * 18));
+      demoEditor.style.setProperty("--scroll-shift", `${shift.toFixed(2)}px`);
+    };
+
+    const scheduleParallax = () => {
+      if (parallaxTicking) return;
+      parallaxTicking = true;
+      window.requestAnimationFrame(updateParallax);
+    };
+
+    window.addEventListener("scroll", scheduleParallax, { passive: true });
+    window.addEventListener("resize", scheduleParallax, { passive: true });
+    updateParallax();
   }
 
   const video = $("launch-video");
@@ -955,9 +985,22 @@ function setupEvents() {
   });
 
   $("nav-home").addEventListener("click", () => showView("home"));
-  $("skip-intro-btn").addEventListener("click", () => {
+  const scrollToNameBox = () => {
     $("entry-section").scrollIntoView({ behavior: state.reducedMotion ? "auto" : "smooth" });
     $("player-name").focus({ preventScroll: true });
+  };
+  $("skip-intro-btn").addEventListener("click", scrollToNameBox);
+  $("hero-start-btn")?.addEventListener("click", (e) => {
+    e.preventDefault();
+    scrollToNameBox();
+  });
+  $("profile-start-btn")?.addEventListener("click", () => {
+    showView("home");
+    scrollToNameBox();
+  });
+  $("profile-practice-btn")?.addEventListener("click", () => {
+    showView("practice");
+    void loadPracticeSet();
   });
 
   $("sound-toggle-btn").addEventListener("click", () => {
@@ -1002,7 +1045,7 @@ function setupEvents() {
 
     const name = $("player-name").value.trim().replace(/\s+/g, " ");
     if (name.length < 2 || name.length > 24) {
-      errEl.textContent = "Player handle must be between 2 and 24 characters.";
+      errEl.textContent = "Player name must be between 2 and 24 characters.";
       errEl.classList.remove("hidden");
       $("player-name").focus();
       return;
@@ -1092,142 +1135,20 @@ async function refreshPortableStatus() {
   }
 }
 
-function setupTelemetryHud() {
-  const clockEl = $("hud-clock");
-  const updateClock = () => {
-    if (!clockEl) return;
-    const now = new Date();
-    clockEl.textContent = now.toTimeString().slice(0, 8);
-  };
-  updateClock();
-  setInterval(updateClock, 1000);
-
-  const ticksWrap = $("scroll-progress-ticks");
-  const updateScrollTicks = () => {
-    if (!ticksWrap) return;
-    const doc = document.documentElement;
-    const maxScroll = Math.max(1, doc.scrollHeight - window.innerHeight);
-    const pct = Math.min(100, Math.max(0, Math.round((window.scrollY / maxScroll) * 100)));
-    const spans = [...ticksWrap.querySelectorAll("span[data-pct]")];
-    let bestSpan = spans[0];
-    for (const s of spans) {
-      if (pct >= Number(s.dataset.pct)) bestSpan = s;
-      s.classList.remove("active");
-    }
-    bestSpan?.classList.add("active");
-  };
-  updateScrollTicks();
-  window.addEventListener("scroll", updateScrollTicks, { passive: true });
-  window.addEventListener("resize", updateScrollTicks, { passive: true });
-
-  const counterEl = $("hero-rollup-counter");
-  if (counterEl && !state.reducedMotion) {
-    const start = performance.now();
-    const duration = 850;
-    const tickCounter = (now) => {
-      const t = Math.min(1, (now - start) / duration);
-      const ease = 1 - Math.pow(1 - t, 3);
-      const r = Math.round(150 * ease).toString().padStart(3, "0");
-      const p = Math.round(90 * ease).toString().padStart(3, "0");
-      const b = Math.round(15 * ease).toString().padStart(3, "0");
-      counterEl.innerHTML = `<span class="counter-red">${r[0]}</span>${r.slice(1)}.${p}.${b}`;
-      if (t < 1) requestAnimationFrame(tickCounter);
-    };
-    requestAnimationFrame(tickCounter);
-  }
-
-  const canvas = $("hero-orbit-canvas");
-  if (!canvas) return;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-
-  const drawOrbits = (phase) => {
-    const rect = canvas.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = Math.round(rect.width * dpr);
-    const h = Math.round(rect.height * dpr);
-    if (canvas.width !== w || canvas.height !== h) {
-      canvas.width = w;
-      canvas.height = h;
-    }
-
-    ctx.save();
-    ctx.scale(dpr, dpr);
-    const cw = rect.width;
-    const ch = rect.height;
-    const cx = cw / 2;
-    const cy = ch / 2;
-    const rad = cw * 0.4;
-    ctx.clearRect(0, 0, cw, ch);
-
-    // Outer meridian & latitude wireframe rings
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.32)";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.arc(cx, cy, rad, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.setLineDash([3, 4]);
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, rad, rad * 0.3, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, rad * 0.88, rad * 0.24, 0, 0, Math.PI * 2);
-    ctx.moveTo(cx, cy - rad - 14);
-    ctx.lineTo(cx, cy + rad + 14);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    const tracks = [
-      { rx: rad * 1.14, ry: rad * 0.36, tilt: -0.32, color: "rgba(34, 212, 107, 0.72)", speed: 0.7 },
-      { rx: rad * 1.06, ry: rad * 0.42, tilt: 0.58, color: "rgba(255, 122, 26, 0.76)", speed: -0.55 },
-      { rx: rad * 1.18, ry: rad * 0.28, tilt: 0.14, color: "rgba(216, 41, 27, 0.9)", speed: 0.95 },
-    ];
-
-    for (const tr of tracks) {
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(tr.tilt);
-      ctx.strokeStyle = tr.color;
-      ctx.lineWidth = 1.15;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, tr.rx, tr.ry, 0, 0, Math.PI * 2);
-      ctx.stroke();
-
-      const ang = phase * tr.speed;
-      const nx = Math.cos(ang) * tr.rx;
-      const ny = Math.sin(ang) * tr.ry;
-      ctx.fillStyle = tr.color;
-      ctx.beginPath();
-      ctx.arc(nx, ny, 3.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    ctx.restore();
-  };
-
-  if (state.reducedMotion) {
-    drawOrbits(0.8);
-    window.addEventListener("resize", () => drawOrbits(0.8), { passive: true });
-    return;
-  }
-
-  let startTime = performance.now();
-  const loop = (now) => {
-    const phase = (now - startTime) * 0.001;
-    drawOrbits(phase);
-    requestAnimationFrame(loop);
-  };
-  requestAnimationFrame(loop);
+function setupHeroPreviewCode() {
+  const codeEl = $("demo-code");
+  if (!codeEl) return;
+  renderHighlightedCCode(
+    codeEl,
+    '#include <stdio.h>\n\nint main(void) {\n    int a = 5;\n    printf("%d\\n", a++);\n    return 0;\n}'
+  );
 }
 
 (function init() {
   const savedHandle = localStorage.getItem(HANDLE_KEY);
   if (savedHandle) $("player-name").value = savedHandle;
   updateMuteUi();
-  setupTelemetryHud();
+  setupHeroPreviewCode();
   setupScrollStory();
   setupEvents();
   void loadPlayerProfile();

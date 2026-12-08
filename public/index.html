@@ -3,20 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>C Quiz Arena — C11 Mission Telemetry</title>
+    <title>C Quiz Arena — C Programming Quiz</title>
     <meta
       name="description"
-      content="Master C programming across 3 escalating timed rounds (30s, 20s, 12s), unlock Practice and Boss sets, earn XP and badges, and climb the global leaderboard."
+      content="Test your C programming skills across 3 timed rounds (30s, 20s, 12s), unlock untimed practice and Boss sets, earn badges, and climb the Top 5 leaderboard."
     />
     <link
       rel="icon"
       type="image/svg+xml"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23000000' stroke='%23d8291b' stroke-width='2'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='monospace' font-weight='700' font-size='16' fill='%23ffffff'%3EC11%3C/text%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d1117' stroke='%2322c55e' stroke-width='2'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='monospace' font-weight='700' font-size='16' fill='%2322c55e'%3EC%3C/text%3E%3C/svg%3E"
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@300;400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="/styles.css" />
@@ -25,166 +25,216 @@
     <a class="skip-link" href="#main-content">Skip to main content</a>
     <canvas id="confetti-canvas" class="confetti-canvas" aria-hidden="true"></canvas>
 
-    <!-- PERSISTENT MISSION PERIMETER TOP HUD -->
-    <header class="hud-topbar">
-      <div class="hud-topbar-inner">
-        <div class="hud-meta-left" aria-hidden="true">
-          <div class="hud-meta-row">
-            <span class="hud-k">C-KERNEL-ARENA</span>
-            <span class="hud-v">X-11</span>
-          </div>
-          <div class="hud-meta-row">
-            <span class="hud-k">CYCLE · <span id="hud-cycle">1972</span></span>
-            <span class="hud-k">TIME · <span id="hud-clock">--:--:--</span></span>
-          </div>
-        </div>
-
-        <button class="brand" id="nav-home" type="button" aria-label="Return to Arena home">
-          <span class="brand-mark chrome-wordmark" aria-hidden="true">C11</span>
-          <span class="brand-title">C QUIZ ARENA</span>
+    <div class="app-shell">
+      <header class="topbar">
+        <button class="brand" id="nav-home" type="button">
+          <span class="brand-mark" aria-hidden="true">&gt;_c</span>
+          <span class="brand-title">C Quiz Arena</span>
         </button>
 
-        <div class="hud-right-cluster">
-          <nav class="topbar-nav" aria-label="Primary">
-            <button class="nav-btn active" data-nav="home" type="button">Arena</button>
-            <button class="nav-btn" data-nav="practice" type="button" id="nav-practice-btn">
-              Practice <span class="lock-pill" id="nav-practice-lock">Locked</span>
-            </button>
-            <button class="nav-btn" data-nav="leaderboard" type="button">Standings</button>
-          </nav>
+        <nav class="topbar-nav" aria-label="Primary">
+          <button class="nav-btn active" data-nav="home" type="button">Home</button>
+          <button class="nav-btn" data-nav="practice" type="button" id="nav-practice-btn">
+            Practice <span class="lock-pill" id="nav-practice-lock">Locked</span>
+          </button>
+          <button class="nav-btn" data-nav="leaderboard" type="button">Leaderboard</button>
+          <button class="nav-btn" data-nav="profile" type="button" id="nav-profile-btn">Profile</button>
+        </nav>
 
-          <div class="topbar-tools">
-            <span class="xp-pill" id="topbar-xp" title="Total XP &amp; ranked clears">0 XP</span>
-            <button class="btn btn-ghost btn-sm" id="sound-toggle-btn" type="button" aria-pressed="false">
-              Sound: On
-            </button>
-          </div>
+        <div class="topbar-tools">
+          <span class="xp-pill" id="topbar-xp" title="Total XP &amp; quizzes finished">0 XP</span>
+          <button class="btn btn-ghost btn-sm" id="sound-toggle-btn" type="button" aria-pressed="false">
+            Sound: On
+          </button>
         </div>
-      </div>
-    </header>
+      </header>
 
-    <div class="app-shell">
       <div id="portable-bar" class="portable-bar hidden" role="status">
-        <span id="portable-lan-info">USB PORTABLE</span>
-        <span id="portable-sync-info">SYNC: —</span>
+        <span id="portable-lan-info">USB Portable</span>
+        <span id="portable-sync-info">Sync: —</span>
       </div>
 
       <main id="main-content" class="main-content">
-        <!-- SCROLL-STORY LANDING PAGE -->
+        <!-- LANDING PAGE (SMOOTH SCROLL STORY) -->
         <section id="view-home" class="view active">
-          <!-- BEAT 1: ORBITAL TELEMETRY STAGE + MONUMENTAL COUNTER + SKIP INTRO -->
-          <div class="mission-stage reveal-block">
-            <div class="stage-axis-y" aria-hidden="true">
-              <span>9</span><span>7</span><span>5</span><span>3</span><span>1</span>
-              <span>0</span><span>-2</span><span>-4</span><span>-6</span>
-            </div>
-
-            <div class="stage-content">
-              <div class="stage-hud-strip">
-                <div class="hud-readout-block">
-                  <span class="eyebrow">ANSI C11 · GCC-VERIFIED MISSION TELEMETRY</span>
-                  <div class="telemetry-spec-row">
-                    <span>RANKED POOL: <strong>150 Q</strong></span>
-                    <span>PRACTICE POOL: <strong>90 Q</strong></span>
-                    <span>BOSS SET: <strong>15 Q</strong></span>
-                  </div>
-                </div>
-                <button class="btn btn-hud-outline btn-sm" type="button" id="skip-intro-btn">
-                  SKIP INTRO ↓
+          <!-- 1. HERO: TITLE + LIVE INTERACTIVE DEMO SNIPPET + START QUIZ -->
+          <section class="hero-editor reveal-block" aria-labelledby="hero-heading">
+            <div class="hero-copy-col">
+              <div class="hero-top-row">
+                <span class="terminal-pill">$ gcc -std=c11 quiz.c -o quiz</span>
+                <button class="btn btn-ghost btn-sm" type="button" id="skip-intro-btn">
+                  Skip to name ↓
                 </button>
               </div>
 
-              <div class="hero-grid">
-                <div class="hero-copy-col">
-                  <div class="counter-label">TOTAL VERIFIED QUESTION VECTORS</div>
-                  <div class="telemetry-counter" id="hero-rollup-counter" aria-label="150 ranked, 90 practice, 15 boss questions">
-                    <span class="counter-red">1</span>50.090.015
-                  </div>
+              <h1 id="hero-heading" class="animated-title">
+                <span class="title-line">How well do you</span>
+                <span class="title-line accent-line">know <span class="hero-code-pill">C</span>?</span>
+              </h1>
 
-                  <h1 class="animated-title">
-                    <span class="title-line">Compile your instincts.</span>
-                    <span class="title-line accent-line">Beat the shrinking clock.</span>
-                  </h1>
+              <p class="lead">
+                Play 3 quick timed rounds of C programming questions, review explanations after every round, unlock untimed practice, and climb the scoreboard.
+              </p>
 
-                  <p class="lead">
-                    Three escalating rounds of C programming—30s Easy, 20s Medium, 12s Hard.
-                    Every run is server-timed, compiled cleanly against C11 rules, explained after each round, and synced globally.
-                  </p>
+              <div class="hero-actions">
+                <a class="btn btn-primary" href="#entry-section" id="hero-start-btn">
+                  Start Quiz →
+                </a>
+                <a class="btn btn-ghost" href="#how-it-works">
+                  How it works ↓
+                </a>
+              </div>
+            </div>
 
-                  <div class="hero-cta-strip">
-                    <a class="btn btn-signal" href="#entry-section" id="hero-enter-btn">
-                      INITIATE RUN →
-                    </a>
-                    <a class="btn btn-ghost" href="#story-video-section">
-                      BRIEFING REEL ↓
-                    </a>
-                  </div>
+            <!-- Code Editor Preview Window (No mini-game controls) -->
+            <div class="demo-editor-window scroll-rising" aria-labelledby="demo-title">
+              <div class="editor-chrome">
+                <div class="editor-dots" aria-hidden="true">
+                  <span></span><span></span><span></span>
                 </div>
-
-                <div class="hero-orbit-col" aria-hidden="true">
-                  <div class="orbit-viewport">
-                    <img
-                      class="kernel-orb-img"
-                      src="/kernel-orb.jpg"
-                      alt=""
-                      width="768"
-                      height="768"
-                    />
-                    <canvas id="hero-orbit-canvas" class="hero-orbit-canvas"></canvas>
-                    <div class="orbit-tag tag-easy">R1 · SYNTAX (30S)</div>
-                    <div class="orbit-tag tag-med">R2 · POINTERS (20S)</div>
-                    <div class="orbit-tag tag-hard">R3 · UB-CORE (12S)</div>
-                  </div>
-                </div>
+                <span class="editor-filename" id="demo-title">main.c</span>
+                <span class="demo-tag">C11</span>
               </div>
 
-              <!-- X-AXIS HISTORICAL C EVOLUTION CURVE -->
-              <div class="evolution-curve-wrap" aria-hidden="true">
-                <div class="curve-meta">
-                  <span>Z-AXIS // C STANDARD DIFFICULTY TRAJECTORY</span>
-                  <span>TIMERS: 30S → 20S → 12S</span>
+              <div class="demo-body">
+                <pre class="code-block demo-snippet"><code id="demo-code"></code></pre>
+                <div class="editor-terminal-line" aria-hidden="true">
+                  <span class="term-prompt">$</span>
+                  <span>gcc -std=c11 main.c -o quiz &amp;&amp; ./quiz</span>
                 </div>
-                <svg class="evolution-svg" viewBox="0 0 1000 92" preserveAspectRatio="none">
-                  <line x1="0" y1="68" x2="1000" y2="68" stroke="rgba(255,255,255,0.14)" stroke-width="1" />
-                  <path
-                    d="M 0 68 L 190 68 L 190 42 Q 480 12 780 28 T 1000 34"
-                    fill="none"
-                    stroke="rgba(255,255,255,0.72)"
-                    stroke-width="1.5"
-                  />
-                  <path
-                    d="M 780 28 Q 890 31 1000 34"
-                    fill="none"
-                    stroke="#d8291b"
-                    stroke-width="2"
-                  />
-                  <circle cx="190" cy="42" r="3" fill="#ffffff" />
-                  <circle cx="520" cy="22" r="3" fill="#ff7a1a" />
-                  <circle cx="780" cy="28" r="3.5" fill="#d8291b" />
-                </svg>
-                <div class="curve-ticks">
-                  <span>1972 K&amp;R</span>
-                  <span>1989 ANSI</span>
-                  <span>1999 C99</span>
-                  <span>2011 C11</span>
-                  <span class="tick-active">R1: 30S</span>
-                  <span class="tick-active">R2: 20S</span>
-                  <span class="tick-red">R3: 12S</span>
-                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- C-TOPIC MARQUEE STRIP -->
+          <div class="topic-marquee scroll-rising" aria-hidden="true">
+            <div class="topic-marquee-track">
+              <div class="topic-marquee-group">
+                <span class="topic-chip">#include &lt;stdio.h&gt;</span>
+                <span class="topic-chip">int *ptr</span>
+                <span class="topic-chip">for / while</span>
+                <span class="topic-chip">arrays[]</span>
+                <span class="topic-chip">strings</span>
+                <span class="topic-chip">bitwise &amp; |</span>
+                <span class="topic-chip">#define</span>
+                <span class="topic-chip">static</span>
+                <span class="topic-chip">struct</span>
+                <span class="topic-chip">sizeof()</span>
+              </div>
+              <div class="topic-marquee-group">
+                <span class="topic-chip">#include &lt;stdio.h&gt;</span>
+                <span class="topic-chip">int *ptr</span>
+                <span class="topic-chip">for / while</span>
+                <span class="topic-chip">arrays[]</span>
+                <span class="topic-chip">strings</span>
+                <span class="topic-chip">bitwise &amp; |</span>
+                <span class="topic-chip">#define</span>
+                <span class="topic-chip">static</span>
+                <span class="topic-chip">struct</span>
+                <span class="topic-chip">sizeof()</span>
               </div>
             </div>
           </div>
 
-          <!-- BEAT 2: LAUNCH REEL HUD MONITOR (MUTED + TAP FOR SOUND) -->
-          <div class="story-video-card reveal-block" id="story-video-section">
-            <div class="crosshair-tl" aria-hidden="true"></div>
-            <div class="crosshair-br" aria-hidden="true"></div>
+          <!-- 2. HOW IT WORKS (3 ROUNDS: 30s / 20s / 12s) -->
+          <section class="story-section reveal-block" id="how-it-works" aria-labelledby="levels-heading">
+            <div class="split-scroll-grid">
+              <div class="split-sticky-col">
+                <div class="section-head">
+                  <div>
+                    <span class="eyebrow">How it works</span>
+                    <h2 id="levels-heading">
+                      3 rounds, <span class="highlight-sweep">getting faster each step</span>
+                    </h2>
+                  </div>
+                </div>
+
+                <p class="muted">
+                  Every player plays all 3 rounds — Easy, Medium, and Hard — with clear explanations after each round.
+                </p>
+                <span class="mono-tag">30 questions · Server-checked timers</span>
+
+                <div class="unlock-strip">
+                  <div class="unlock-box" id="card-practice-status">
+                    <div>
+                      <strong>Untimed Practice (90 questions)</strong>
+                      <p class="unlock-desc">Study at your own pace with instant answers</p>
+                    </div>
+                    <span id="card-practice-sub">Unlocks after 1 quiz</span>
+                  </div>
+
+                  <div class="unlock-box" id="card-boss-status">
+                    <div>
+                      <strong>Boss Set (15 questions)</strong>
+                      <p class="unlock-desc">Bonus challenge round for top coders</p>
+                    </div>
+                    <span id="card-boss-sub">Unlocks after 3 quizzes</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="split-steps-col">
+                <div class="level-grid">
+                  <article class="level-card easy scroll-rising">
+                    <div class="level-head">
+                      <span class="round-tag">Round 1 · Easy</span>
+                      <span class="mono-tag">30s / question</span>
+                    </div>
+                    <div class="step-bars" aria-hidden="true"><span></span><span></span><span></span></div>
+                    <h3>C Basics &amp; Loops</h3>
+                    <p class="muted">
+                      Variables, <code>printf</code>/<code>scanf</code>, operators, <code>if</code>/<code>else</code>, loops, and arrays from 50 beginner questions.
+                    </p>
+                    <div class="level-foot">
+                      <span>10 random questions</span>
+                      <span>100 base pts</span>
+                    </div>
+                  </article>
+
+                  <article class="level-card medium scroll-rising">
+                    <div class="level-head">
+                      <span class="round-tag medium">Round 2 · Medium</span>
+                      <span class="mono-tag">20s / question</span>
+                    </div>
+                    <div class="step-bars" aria-hidden="true"><span></span><span></span><span></span></div>
+                    <h3>Pointers &amp; Memory</h3>
+                    <p class="muted">
+                      Pointers, strings, functions, bitwise math, <code>static</code> variables, and structs from 50 intermediate questions.
+                    </p>
+                    <div class="level-foot">
+                      <span>10 random questions</span>
+                      <span>150 base pts</span>
+                    </div>
+                  </article>
+
+                  <article class="level-card hard scroll-rising">
+                    <div class="level-head">
+                      <span class="round-tag hard">Round 3 · Hard</span>
+                      <span class="mono-tag">12s / question</span>
+                    </div>
+                    <div class="step-bars" aria-hidden="true"><span></span><span></span><span></span></div>
+                    <h3>Tricky Outputs &amp; Macros</h3>
+                    <p class="muted">
+                      Double pointers, macro traps, precedence, signed/unsigned bugs, and memory rules from 50 tough questions.
+                    </p>
+                    <div class="level-foot">
+                      <span>10 random questions</span>
+                      <span>200 base pts</span>
+                    </div>
+                  </article>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 3. VIDEO PREVIEW (MUTED + TAP FOR SOUND) -->
+          <section class="story-video-card reveal-block scroll-rising" id="story-video-section" aria-labelledby="video-heading">
             <div class="video-head">
               <div>
-                <span class="eyebrow">[LAUNCH REEL // 20-SECOND MISSION BRIEFING]</span>
-                <h2>C11 Telemetry Preview</h2>
+                <span class="eyebrow">Quick preview</span>
+                <h2 id="video-heading">See a 3-round quiz in 20 seconds</h2>
               </div>
-              <button class="btn btn-hud-outline btn-sm" type="button" id="video-sound-btn" aria-pressed="false">
+              <button class="btn btn-ghost btn-sm" type="button" id="video-sound-btn" aria-pressed="false">
                 Tap for sound
               </button>
             </div>
@@ -201,218 +251,104 @@
                 preload="metadata"
               ></video>
               <div class="video-fallback hidden" id="video-fallback">
-                <span class="mono-tag">brag.mp4 preview</span>
-                <p class="muted">Launch video will play here once rendered.</p>
+                <span class="mono-tag">Preview unavailable</span>
+                <p class="muted">Click Start Quiz below to jump straight in.</p>
               </div>
+            </div>
+          </section>
+
+          <!-- 4. TOP 5 LEADERBOARD -->
+          <section class="story-section reveal-block" aria-labelledby="top5-heading">
+            <div class="panel-card scroll-rising">
+              <div class="telemetry-head">
+                <div>
+                  <span class="eyebrow">Scoreboard</span>
+                  <h2 id="top5-heading">Top 5 players</h2>
+                </div>
+                <button class="text-link" type="button" id="go-leaderboard-btn">
+                  Full leaderboard →
+                </button>
+              </div>
+
+              <div class="telemetry-kpis">
+                <div class="kpi-row">
+                  <span class="kpi-label">Highest score</span>
+                  <div class="kpi-val-wrap">
+                    <strong class="kpi-val" id="highlight-top-score">—</strong>
+                    <span class="kpi-sub" id="highlight-top-player">No quizzes yet</span>
+                  </div>
+                </div>
+                <div class="kpi-row">
+                  <span class="kpi-label">Fastest finish</span>
+                  <div class="kpi-val-wrap">
+                    <strong class="kpi-val" id="highlight-best-time">—</strong>
+                    <span class="kpi-sub" id="highlight-best-player">No quizzes yet</span>
+                  </div>
+                </div>
+              </div>
+
+              <ol class="mini-board" id="home-mini-board">
+                <li class="mini-empty">No completed quizzes yet. Be the first!</li>
+              </ol>
+            </div>
+          </section>
+
+          <!-- 5. PLAYER NAME BOX WITH START -->
+          <section class="story-entry-card reveal-block scroll-rising" id="entry-section" aria-labelledby="entry-heading">
+            <div class="eyebrow">Ready to play</div>
+            <h2 id="entry-heading">Enter your name to start</h2>
+            <p class="muted" id="returning-banner">
+              Pick a unique player name (2–24 characters). Returning devices are remembered automatically.
+            </p>
+
+            <form id="start-ranked-form" class="entry-form" novalidate>
+              <div class="field-group">
+                <label class="field-label" for="player-name">Player name</label>
+                <div class="input-row">
+                  <input
+                    id="player-name"
+                    name="playerName"
+                    type="text"
+                    minlength="2"
+                    maxlength="24"
+                    placeholder="alex_c11"
+                    autocomplete="nickname"
+                    required
+                  />
+                  <button class="btn btn-primary" type="submit" id="start-ranked-btn">
+                    Start Quiz
+                  </button>
+                  <button class="btn btn-ghost" type="button" id="go-practice-btn">
+                    Practice Mode
+                  </button>
+                </div>
+              </div>
+              <p id="start-error" class="inline-error hidden" role="alert"></p>
+            </form>
+          </section>
+        </section>
+
+        <!-- PROFILE & BADGES PAGE -->
+        <section id="view-profile" class="view" aria-labelledby="profile-heading">
+          <div class="panel-card" id="profile-panel">
+            <div class="panel-head">
+              <div>
+                <span class="eyebrow">Student profile</span>
+                <h2 id="profile-heading">Your XP &amp; badges</h2>
+                <p class="muted" id="profile-summary-line">
+                  Saved automatically on this device. Finish quizzes to earn XP and unlock badges.
+                </p>
+              </div>
+              <span class="mono-tag" id="profile-runs-tag">0 quizzes finished</span>
+            </div>
+
+            <div class="badges-grid" id="home-badges-grid"></div>
+
+            <div class="profile-actions">
+              <button class="btn btn-primary" type="button" id="profile-start-btn">Start a Quiz</button>
+              <button class="btn btn-ghost" type="button" id="profile-practice-btn">Open Practice</button>
             </div>
           </div>
-
-          <!-- BEAT 3: THREE ORBITAL PATHWAYS ("C11 TAKES STEPS") + RED UNLOCK TELEMETRY -->
-          <section class="story-section hud-section reveal-block" aria-labelledby="levels-heading">
-            <div class="section-head">
-              <div>
-                <span class="eyebrow">ORBITAL PROGRESSION · MODULE 02</span>
-                <h2 id="levels-heading">C11® takes steps: three timed rounds &amp; locked drills</h2>
-              </div>
-              <span class="mono-tag">EVERY PLAYER PLAYS ALL 30 QUESTIONS</span>
-            </div>
-
-            <div class="level-grid">
-              <article class="level-card easy" data-orbit="easy">
-                <div class="level-head">
-                  <span class="round-tag">01 · EASY ORBIT</span>
-                  <span class="mono-tag">30s / Q</span>
-                </div>
-                <h3>Core C Syntax</h3>
-                <p class="muted">Types, printf/scanf formatting, operators, loops, and strings sampled from 50 verified questions.</p>
-                <div class="level-foot">
-                  <span>10 RANDOM Q</span>
-                  <span class="foot-pts">100 BASE PTS</span>
-                </div>
-              </article>
-
-              <article class="level-card medium" data-orbit="medium">
-                <div class="level-head">
-                  <span class="round-tag medium">02 · MEDIUM ORBIT</span>
-                  <span class="mono-tag">20s / Q</span>
-                </div>
-                <h3>Pointers &amp; Memory</h3>
-                <p class="muted">Pointer arithmetic, bitwise masks, static storage, structs, unions, and heap lifetime across 50 questions.</p>
-                <div class="level-foot">
-                  <span>10 RANDOM Q</span>
-                  <span class="foot-pts">150 BASE PTS</span>
-                </div>
-              </article>
-
-              <article class="level-card hard" data-orbit="hard">
-                <div class="level-head">
-                  <span class="round-tag hard">03 · HARD INTERSECT</span>
-                  <span class="mono-tag">12s / Q</span>
-                </div>
-                <h3>Systems &amp; Edge Cases</h3>
-                <p class="muted">Double pointers, macro expansion hazards, operator precedence, integer promotions, and UB checks.</p>
-                <div class="level-foot">
-                  <span>10 RANDOM Q</span>
-                  <span class="foot-pts">200 BASE PTS</span>
-                </div>
-              </article>
-            </div>
-
-            <!-- SDF-STYLE RED WIREFRAME SERVER LOCK MONITOR -->
-            <div class="unlock-strip">
-              <div class="unlock-box" id="card-practice-status">
-                <div class="unlock-meta">
-                  <span class="unlock-code">GATE-01 // SERVER LOCKED</span>
-                  <strong>Untimed Practice (90 Q)</strong>
-                </div>
-                <span id="card-practice-sub">Unlocks after 1 ranked completion</span>
-              </div>
-              <div class="unlock-box" id="card-boss-status">
-                <div class="unlock-meta">
-                  <span class="unlock-code">GATE-03 // CLEARANCE REQ</span>
-                  <strong>Boss Set (15 Q)</strong>
-                </div>
-                <span id="card-boss-sub">Unlocks after 3 ranked completions</span>
-              </div>
-            </div>
-          </section>
-
-          <!-- BEAT 4: HORIZON CONTRAST BAND + TOP 5 STANDINGS + BADGES -->
-          <section class="story-section reveal-block" aria-labelledby="top5-heading">
-            <div class="horizon-banner">
-              <div class="horizon-arc" aria-hidden="true"></div>
-              <p class="horizon-quote">[PRECISION IS BUILT ONE POINTER AT A TIME]</p>
-            </div>
-
-            <div class="top5-grid">
-              <div class="panel-card">
-                <div class="telemetry-head">
-                  <div>
-                    <span class="eyebrow">LIVE STANDINGS</span>
-                    <h2 id="top5-heading">Top 5 leaderboard</h2>
-                  </div>
-                  <button class="text-link" type="button" id="go-leaderboard-btn">FULL BOARD →</button>
-                </div>
-
-                <div class="telemetry-kpis">
-                  <div class="kpi-row">
-                    <span class="kpi-label">HIGHEST SCORE</span>
-                    <div class="kpi-val-wrap">
-                      <strong class="kpi-val" id="highlight-top-score">—</strong>
-                      <span class="kpi-sub" id="highlight-top-player">No runs recorded</span>
-                    </div>
-                  </div>
-                  <div class="kpi-row">
-                    <span class="kpi-label">FASTEST CLEAR</span>
-                    <div class="kpi-val-wrap">
-                      <strong class="kpi-val" id="highlight-best-time">—</strong>
-                      <span class="kpi-sub" id="highlight-best-player">No runs recorded</span>
-                    </div>
-                  </div>
-                </div>
-
-                <ol class="mini-board" id="home-mini-board">
-                  <li class="mini-empty">No completed runs yet.</li>
-                </ol>
-              </div>
-
-              <div class="panel-card" id="profile-panel">
-                <div class="telemetry-head">
-                  <div>
-                    <span class="eyebrow">DEVICE TELEMETRY</span>
-                    <h2>Profile &amp; Badges</h2>
-                  </div>
-                  <span class="mono-tag" id="profile-runs-tag">0 ranked runs</span>
-                </div>
-                <p class="muted" id="profile-summary-line">
-                  Remembered automatically on this device. Finish ranked quizzes to earn XP and unlock badges.
-                </p>
-                <div class="badges-grid" id="home-badges-grid"></div>
-              </div>
-            </div>
-          </section>
-
-          <!-- BEAT 5: FULL-BLEED ANGLED SIGNAL-RED SOLUTION FINALE & HANDLE ENTRY -->
-          <section class="red-finale-wrap reveal-block" id="entry-section" aria-labelledby="entry-heading">
-            <div class="red-wedge-top" aria-hidden="true">
-              <svg viewBox="0 0 1200 64" preserveAspectRatio="none">
-                <polygon points="0,64 1200,8 1200,64" fill="#d8291b" />
-              </svg>
-            </div>
-
-            <div class="red-finale-body">
-              <div class="red-finale-head">
-                <span class="red-kicker">C11-X3 // READY TO COMPILE</span>
-                <h2 id="entry-heading" class="red-display-title">
-                  BECOME PART<br />OF THE SOLUTION
-                </h2>
-                <p class="red-brief" id="returning-banner">
-                  CLAIM A UNIQUE CALLSIGN (2–24 CHARS). RETURNING DEVICES ARE REMEMBERED AUTOMATICALLY, EVERY RUN IS TIMED SERVER-SIDE, AND TOP SCORES SYNC GLOBALLY.
-                </p>
-              </div>
-
-              <div class="red-manifest-title">-ARENA PROTOCOLS-</div>
-              <ul class="red-manifest-list" aria-label="Mission sequence summary">
-                <li>
-                  <span class="rm-idx">01</span>
-                  <span class="rm-name">ROUND 01 · EASY SYNTAX</span>
-                  <span class="rm-pct">30S/Q</span>
-                  <span class="rm-state">ACTIVE ▪</span>
-                </li>
-                <li>
-                  <span class="rm-idx">02</span>
-                  <span class="rm-name">ROUND 02 · POINTERS &amp; MEMORY</span>
-                  <span class="rm-pct">20S/Q</span>
-                  <span class="rm-state">ACTIVE ▪</span>
-                </li>
-                <li>
-                  <span class="rm-idx">03</span>
-                  <span class="rm-name">ROUND 03 · SYSTEMS &amp; EDGE CASES</span>
-                  <span class="rm-pct">12S/Q</span>
-                  <span class="rm-state">ACTIVE ▪</span>
-                </li>
-                <li>
-                  <span class="rm-idx">04</span>
-                  <span class="rm-name">UNTIMED PRACTICE BANK</span>
-                  <span class="rm-pct">90 Q</span>
-                  <span class="rm-state">1ST CLEAR ▪</span>
-                </li>
-                <li>
-                  <span class="rm-idx">05</span>
-                  <span class="rm-name">BOSS CLEARANCE SET</span>
-                  <span class="rm-pct">15 Q</span>
-                  <span class="rm-state">3RD CLEAR ▪</span>
-                </li>
-              </ul>
-
-              <form id="start-ranked-form" class="entry-form red-entry-box" novalidate>
-                <div class="field-group">
-                  <label class="field-label red-field-label" for="player-name">UNIQUE PLAYER HANDLE</label>
-                  <div class="input-row">
-                    <input
-                      id="player-name"
-                      name="playerName"
-                      type="text"
-                      minlength="2"
-                      maxlength="24"
-                      placeholder="ptr_wizard"
-                      autocomplete="nickname"
-                      required
-                    />
-                    <button class="btn btn-finale-primary" type="submit" id="start-ranked-btn">
-                      Start Ranked Arena
-                    </button>
-                    <button class="btn btn-finale-ghost" type="button" id="go-practice-btn">
-                      Practice Mode
-                    </button>
-                  </div>
-                </div>
-                <p id="start-error" class="inline-error hidden" role="alert"></p>
-              </form>
-
-              <div class="red-mega-footer" aria-hidden="true">C11 ARENA</div>
-            </div>
-          </section>
         </section>
 
         <!-- ACTIVE RANKED QUIZ -->
@@ -452,7 +388,7 @@
               <h2 id="review-title">Round 1 review</h2>
               <p id="review-subtitle" class="muted"></p>
             </div>
-            <button class="btn btn-signal" type="button" id="next-round-btn">
+            <button class="btn btn-primary" type="button" id="next-round-btn">
               Start Round 2 (20s/q)
             </button>
           </div>
@@ -460,7 +396,7 @@
           <div class="review-list" id="round-review-list"></div>
 
           <div class="review-footer">
-            <button class="btn btn-signal" type="button" id="next-round-btn-bottom">
+            <button class="btn btn-primary" type="button" id="next-round-btn-bottom">
               Start Next Round
             </button>
           </div>
@@ -471,14 +407,14 @@
           <div class="results-hero">
             <div class="results-head">
               <div>
-                <span class="round-tag">RUN COMPLETE</span>
-                <h2 id="results-headline">Run recorded</h2>
+                <span class="round-tag">QUIZ COMPLETE</span>
+                <h2 id="results-headline">Quiz finished</h2>
                 <p class="muted" id="results-sub"></p>
               </div>
               <div class="results-actions">
-                <button class="btn btn-signal" type="button" id="play-again-btn">Play again</button>
+                <button class="btn btn-primary" type="button" id="play-again-btn">Play again</button>
                 <button class="btn btn-ghost" type="button" id="results-practice-btn">Open Practice</button>
-                <button class="btn btn-ghost" type="button" id="results-leaderboard-btn">Standings</button>
+                <button class="btn btn-ghost" type="button" id="results-leaderboard-btn">Leaderboard</button>
               </div>
             </div>
 
@@ -496,7 +432,7 @@
                 <strong id="res-time">0.0s</strong>
               </div>
               <div class="metric-box">
-                <span>Global rank</span>
+                <span>Rank</span>
                 <strong id="res-rank">#—</strong>
               </div>
               <div class="metric-box">
@@ -528,13 +464,13 @@
         <!-- UNTIMED PRACTICE & BOSS MODE -->
         <section id="view-practice" class="view">
           <div id="practice-locked-card" class="panel-card hidden">
-            <div class="eyebrow">SERVER-ENFORCED UNLOCK</div>
+            <div class="eyebrow">Locked</div>
             <h2>Untimed Practice is locked</h2>
             <p class="muted" id="practice-locked-msg">
-              Finish 1 full Ranked Arena run first to unlock all 90 Untimed Practice questions (and 3 ranked runs to unlock the 15-question Boss Set).
+              Finish 1 full quiz first to unlock all 90 Untimed Practice questions (and 3 quizzes to unlock the 15-question Boss Set).
             </p>
-            <button class="btn btn-signal" type="button" id="locked-start-ranked-btn">
-              Go to Ranked Arena
+            <button class="btn btn-primary" type="button" id="locked-start-ranked-btn">
+              Start a Quiz
             </button>
           </div>
 
@@ -580,7 +516,7 @@
               <div class="practice-explanation hidden" id="practice-explanation">
                 <strong id="practice-exp-title"></strong>
                 <p id="practice-exp-body"></p>
-                <button class="btn btn-signal" type="button" id="practice-next-btn">Next question →</button>
+                <button class="btn btn-primary" type="button" id="practice-next-btn">Next question →</button>
               </div>
             </div>
           </div>
@@ -591,21 +527,20 @@
           <div class="panel-card">
             <div class="panel-head">
               <div>
-                <span class="eyebrow">TELEMETRY LOGS</span>
-                <h2>Global standings</h2>
-                <p class="muted">Sorted by highest score, then fastest total completion time</p>
+                <h2>Leaderboard</h2>
+                <p class="muted">Sorted by highest score, then fastest finish time</p>
               </div>
               <button class="btn btn-ghost" type="button" id="refresh-leaderboard-btn">Refresh</button>
             </div>
 
             <div class="lb-summary-strip">
               <div class="lb-stat">
-                <span class="kpi-label">Top score</span>
+                <span class="kpi-label">Highest score</span>
                 <strong class="kpi-val" id="lb-top-score">—</strong>
                 <span class="kpi-sub" id="lb-top-player">—</span>
               </div>
               <div class="lb-stat">
-                <span class="kpi-label">Fastest run</span>
+                <span class="kpi-label">Fastest finish</span>
                 <strong class="kpi-val" id="lb-best-time">—</strong>
                 <span class="kpi-sub" id="lb-best-player">—</span>
               </div>
@@ -626,7 +561,7 @@
                 </thead>
                 <tbody id="leaderboard-body">
                   <tr>
-                    <td colspan="7" class="muted">Loading standings...</td>
+                    <td colspan="7" class="muted">Loading leaderboard...</td>
                   </tr>
                 </tbody>
               </table>
@@ -635,27 +570,6 @@
         </section>
       </main>
     </div>
-
-    <!-- BOTTOM TELEMETRY STRIP -->
-    <footer class="hud-bottombar" aria-hidden="true">
-      <div class="hud-bottom-inner">
-        <div class="hud-wave">
-          <span>SINUSOID OF C11: ACTIVE</span>
-          <svg width="46" height="12" viewBox="0 0 46 12">
-            <path d="M1 6 Q 7 1, 13 6 T 25 6 T 37 6 T 45 6" fill="none" stroke="rgba(255,255,255,0.65)" stroke-width="1.2" />
-          </svg>
-        </div>
-        <div class="hud-bottom-mid">LOADING QUALITY ASSESSMENT ARENA // AUTHORITATIVE SERVER CHECKS</div>
-        <div class="hud-progress-ticks" id="scroll-progress-ticks">
-          <span data-pct="0">0%</span>
-          <span data-pct="20">20%</span>
-          <span data-pct="40">40%</span>
-          <span data-pct="60">60%</span>
-          <span data-pct="80">80%</span>
-          <span data-pct="100">100%</span>
-        </div>
-      </div>
-    </footer>
 
     <script src="/app.js" type="module"></script>
   </body>
