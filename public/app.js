@@ -149,7 +149,7 @@ function launchConfetti() {
   canvas.width = window.innerWidth;
   canvas.height = window.innerHeight;
 
-  const colors = ["#e89c1c", "#22c55e", "#eef1f6", "#fbbf24", "#93c5fd"];
+  const colors = ["#d8291b", "#22d46b", "#ffffff", "#ff7a1a", "#9b6bff"];
   const pieces = Array.from({ length: 75 }, () => ({
     x: Math.random() * canvas.width,
     y: -20 - Math.random() * 140,
@@ -1092,10 +1092,142 @@ async function refreshPortableStatus() {
   }
 }
 
+function setupTelemetryHud() {
+  const clockEl = $("hud-clock");
+  const updateClock = () => {
+    if (!clockEl) return;
+    const now = new Date();
+    clockEl.textContent = now.toTimeString().slice(0, 8);
+  };
+  updateClock();
+  setInterval(updateClock, 1000);
+
+  const ticksWrap = $("scroll-progress-ticks");
+  const updateScrollTicks = () => {
+    if (!ticksWrap) return;
+    const doc = document.documentElement;
+    const maxScroll = Math.max(1, doc.scrollHeight - window.innerHeight);
+    const pct = Math.min(100, Math.max(0, Math.round((window.scrollY / maxScroll) * 100)));
+    const spans = [...ticksWrap.querySelectorAll("span[data-pct]")];
+    let bestSpan = spans[0];
+    for (const s of spans) {
+      if (pct >= Number(s.dataset.pct)) bestSpan = s;
+      s.classList.remove("active");
+    }
+    bestSpan?.classList.add("active");
+  };
+  updateScrollTicks();
+  window.addEventListener("scroll", updateScrollTicks, { passive: true });
+  window.addEventListener("resize", updateScrollTicks, { passive: true });
+
+  const counterEl = $("hero-rollup-counter");
+  if (counterEl && !state.reducedMotion) {
+    const start = performance.now();
+    const duration = 850;
+    const tickCounter = (now) => {
+      const t = Math.min(1, (now - start) / duration);
+      const ease = 1 - Math.pow(1 - t, 3);
+      const r = Math.round(150 * ease).toString().padStart(3, "0");
+      const p = Math.round(90 * ease).toString().padStart(3, "0");
+      const b = Math.round(15 * ease).toString().padStart(3, "0");
+      counterEl.innerHTML = `<span class="counter-red">${r[0]}</span>${r.slice(1)}.${p}.${b}`;
+      if (t < 1) requestAnimationFrame(tickCounter);
+    };
+    requestAnimationFrame(tickCounter);
+  }
+
+  const canvas = $("hero-orbit-canvas");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+
+  const drawOrbits = (phase) => {
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.round(rect.width * dpr);
+    const h = Math.round(rect.height * dpr);
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    const cw = rect.width;
+    const ch = rect.height;
+    const cx = cw / 2;
+    const cy = ch / 2;
+    const rad = cw * 0.4;
+    ctx.clearRect(0, 0, cw, ch);
+
+    // Outer meridian & latitude wireframe rings
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.32)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.setLineDash([3, 4]);
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rad, rad * 0.3, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rad * 0.88, rad * 0.24, 0, 0, Math.PI * 2);
+    ctx.moveTo(cx, cy - rad - 14);
+    ctx.lineTo(cx, cy + rad + 14);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    const tracks = [
+      { rx: rad * 1.14, ry: rad * 0.36, tilt: -0.32, color: "rgba(34, 212, 107, 0.72)", speed: 0.7 },
+      { rx: rad * 1.06, ry: rad * 0.42, tilt: 0.58, color: "rgba(255, 122, 26, 0.76)", speed: -0.55 },
+      { rx: rad * 1.18, ry: rad * 0.28, tilt: 0.14, color: "rgba(216, 41, 27, 0.9)", speed: 0.95 },
+    ];
+
+    for (const tr of tracks) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(tr.tilt);
+      ctx.strokeStyle = tr.color;
+      ctx.lineWidth = 1.15;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, tr.rx, tr.ry, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      const ang = phase * tr.speed;
+      const nx = Math.cos(ang) * tr.rx;
+      const ny = Math.sin(ang) * tr.ry;
+      ctx.fillStyle = tr.color;
+      ctx.beginPath();
+      ctx.arc(nx, ny, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.restore();
+  };
+
+  if (state.reducedMotion) {
+    drawOrbits(0.8);
+    window.addEventListener("resize", () => drawOrbits(0.8), { passive: true });
+    return;
+  }
+
+  let startTime = performance.now();
+  const loop = (now) => {
+    const phase = (now - startTime) * 0.001;
+    drawOrbits(phase);
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+
 (function init() {
   const savedHandle = localStorage.getItem(HANDLE_KEY);
   if (savedHandle) $("player-name").value = savedHandle;
   updateMuteUi();
+  setupTelemetryHud();
   setupScrollStory();
   setupEvents();
   void loadPlayerProfile();

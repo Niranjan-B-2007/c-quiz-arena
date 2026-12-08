@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>C Quiz Arena — C11 Programming Challenge</title>
+    <title>C Quiz Arena — C11 Mission Telemetry</title>
     <meta
       name="description"
       content="Master C programming across 3 escalating timed rounds (30s, 20s, 12s), unlock Practice and Boss sets, earn XP and badges, and climb the global leaderboard."
@@ -11,12 +11,12 @@
     <link
       rel="icon"
       type="image/svg+xml"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314171c' stroke='%23e89c1c' stroke-width='2'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='monospace' font-weight='700' font-size='18' fill='%23e89c1c'%3EC%3C/text%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23000000' stroke='%23d8291b' stroke-width='2'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='monospace' font-weight='700' font-size='16' fill='%23ffffff'%3EC11%3C/text%3E%3C/svg%3E"
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@300;400;500;600;700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="/styles.css" />
@@ -25,64 +25,166 @@
     <a class="skip-link" href="#main-content">Skip to main content</a>
     <canvas id="confetti-canvas" class="confetti-canvas" aria-hidden="true"></canvas>
 
-    <div class="app-shell">
-      <header class="topbar">
-        <button class="brand" id="nav-home" type="button">
-          <span class="brand-mark" aria-hidden="true">c11</span>
-          <span class="brand-title">C Quiz Arena</span>
+    <!-- PERSISTENT MISSION PERIMETER TOP HUD -->
+    <header class="hud-topbar">
+      <div class="hud-topbar-inner">
+        <div class="hud-meta-left" aria-hidden="true">
+          <div class="hud-meta-row">
+            <span class="hud-k">C-KERNEL-ARENA</span>
+            <span class="hud-v">X-11</span>
+          </div>
+          <div class="hud-meta-row">
+            <span class="hud-k">CYCLE · <span id="hud-cycle">1972</span></span>
+            <span class="hud-k">TIME · <span id="hud-clock">--:--:--</span></span>
+          </div>
+        </div>
+
+        <button class="brand" id="nav-home" type="button" aria-label="Return to Arena home">
+          <span class="brand-mark chrome-wordmark" aria-hidden="true">C11</span>
+          <span class="brand-title">C QUIZ ARENA</span>
         </button>
 
-        <nav class="topbar-nav" aria-label="Primary">
-          <button class="nav-btn active" data-nav="home" type="button">Arena</button>
-          <button class="nav-btn" data-nav="practice" type="button" id="nav-practice-btn">
-            Practice <span class="lock-pill" id="nav-practice-lock">Locked</span>
-          </button>
-          <button class="nav-btn" data-nav="leaderboard" type="button">Standings</button>
-        </nav>
+        <div class="hud-right-cluster">
+          <nav class="topbar-nav" aria-label="Primary">
+            <button class="nav-btn active" data-nav="home" type="button">Arena</button>
+            <button class="nav-btn" data-nav="practice" type="button" id="nav-practice-btn">
+              Practice <span class="lock-pill" id="nav-practice-lock">Locked</span>
+            </button>
+            <button class="nav-btn" data-nav="leaderboard" type="button">Standings</button>
+          </nav>
 
-        <div class="topbar-tools">
-          <span class="xp-pill" id="topbar-xp" title="Total XP &amp; ranked clears">0 XP</span>
-          <button class="btn btn-ghost btn-sm" id="sound-toggle-btn" type="button" aria-pressed="false">
-            Sound: On
-          </button>
+          <div class="topbar-tools">
+            <span class="xp-pill" id="topbar-xp" title="Total XP &amp; ranked clears">0 XP</span>
+            <button class="btn btn-ghost btn-sm" id="sound-toggle-btn" type="button" aria-pressed="false">
+              Sound: On
+            </button>
+          </div>
         </div>
-      </header>
+      </div>
+    </header>
 
+    <div class="app-shell">
       <div id="portable-bar" class="portable-bar hidden" role="status">
-        <span id="portable-lan-info">USB Portable</span>
-        <span id="portable-sync-info">Sync: —</span>
+        <span id="portable-lan-info">USB PORTABLE</span>
+        <span id="portable-sync-info">SYNC: —</span>
       </div>
 
       <main id="main-content" class="main-content">
         <!-- SCROLL-STORY LANDING PAGE -->
         <section id="view-home" class="view active">
-          <!-- Story 1: Animated Title + Skip Intro -->
-          <div class="story-hero reveal-block">
-            <div class="hero-top-row">
-              <div class="eyebrow">ANSI C11 · GCC-verified · 150 Ranked + 105 Practice/Boss</div>
-              <button class="btn btn-ghost btn-sm" type="button" id="skip-intro-btn">
-                Skip intro ↓
-              </button>
+          <!-- BEAT 1: ORBITAL TELEMETRY STAGE + MONUMENTAL COUNTER + SKIP INTRO -->
+          <div class="mission-stage reveal-block">
+            <div class="stage-axis-y" aria-hidden="true">
+              <span>9</span><span>7</span><span>5</span><span>3</span><span>1</span>
+              <span>0</span><span>-2</span><span>-4</span><span>-6</span>
             </div>
 
-            <h1 class="animated-title">
-              <span class="title-line">Compile your instincts.</span>
-              <span class="title-line accent-line">Beat the shrinking clock.</span>
-            </h1>
+            <div class="stage-content">
+              <div class="stage-hud-strip">
+                <div class="hud-readout-block">
+                  <span class="eyebrow">ANSI C11 · GCC-VERIFIED MISSION TELEMETRY</span>
+                  <div class="telemetry-spec-row">
+                    <span>RANKED POOL: <strong>150 Q</strong></span>
+                    <span>PRACTICE POOL: <strong>90 Q</strong></span>
+                    <span>BOSS SET: <strong>15 Q</strong></span>
+                  </div>
+                </div>
+                <button class="btn btn-hud-outline btn-sm" type="button" id="skip-intro-btn">
+                  SKIP INTRO ↓
+                </button>
+              </div>
 
-            <p class="lead">
-              Three progressive rounds of C programming—30s Easy, 20s Medium, 12s Hard. Every answer is checked on the server, explained after each round, and ranked globally.
-            </p>
+              <div class="hero-grid">
+                <div class="hero-copy-col">
+                  <div class="counter-label">TOTAL VERIFIED QUESTION VECTORS</div>
+                  <div class="telemetry-counter" id="hero-rollup-counter" aria-label="150 ranked, 90 practice, 15 boss questions">
+                    <span class="counter-red">1</span>50.090.015
+                  </div>
+
+                  <h1 class="animated-title">
+                    <span class="title-line">Compile your instincts.</span>
+                    <span class="title-line accent-line">Beat the shrinking clock.</span>
+                  </h1>
+
+                  <p class="lead">
+                    Three escalating rounds of C programming—30s Easy, 20s Medium, 12s Hard.
+                    Every run is server-timed, compiled cleanly against C11 rules, explained after each round, and synced globally.
+                  </p>
+
+                  <div class="hero-cta-strip">
+                    <a class="btn btn-signal" href="#entry-section" id="hero-enter-btn">
+                      INITIATE RUN →
+                    </a>
+                    <a class="btn btn-ghost" href="#story-video-section">
+                      BRIEFING REEL ↓
+                    </a>
+                  </div>
+                </div>
+
+                <div class="hero-orbit-col" aria-hidden="true">
+                  <div class="orbit-viewport">
+                    <img
+                      class="kernel-orb-img"
+                      src="/kernel-orb.jpg"
+                      alt=""
+                      width="768"
+                      height="768"
+                    />
+                    <canvas id="hero-orbit-canvas" class="hero-orbit-canvas"></canvas>
+                    <div class="orbit-tag tag-easy">R1 · SYNTAX (30S)</div>
+                    <div class="orbit-tag tag-med">R2 · POINTERS (20S)</div>
+                    <div class="orbit-tag tag-hard">R3 · UB-CORE (12S)</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- X-AXIS HISTORICAL C EVOLUTION CURVE -->
+              <div class="evolution-curve-wrap" aria-hidden="true">
+                <div class="curve-meta">
+                  <span>Z-AXIS // C STANDARD DIFFICULTY TRAJECTORY</span>
+                  <span>TIMERS: 30S → 20S → 12S</span>
+                </div>
+                <svg class="evolution-svg" viewBox="0 0 1000 92" preserveAspectRatio="none">
+                  <line x1="0" y1="68" x2="1000" y2="68" stroke="rgba(255,255,255,0.14)" stroke-width="1" />
+                  <path
+                    d="M 0 68 L 190 68 L 190 42 Q 480 12 780 28 T 1000 34"
+                    fill="none"
+                    stroke="rgba(255,255,255,0.72)"
+                    stroke-width="1.5"
+                  />
+                  <path
+                    d="M 780 28 Q 890 31 1000 34"
+                    fill="none"
+                    stroke="#d8291b"
+                    stroke-width="2"
+                  />
+                  <circle cx="190" cy="42" r="3" fill="#ffffff" />
+                  <circle cx="520" cy="22" r="3" fill="#ff7a1a" />
+                  <circle cx="780" cy="28" r="3.5" fill="#d8291b" />
+                </svg>
+                <div class="curve-ticks">
+                  <span>1972 K&amp;R</span>
+                  <span>1989 ANSI</span>
+                  <span>1999 C99</span>
+                  <span>2011 C11</span>
+                  <span class="tick-active">R1: 30S</span>
+                  <span class="tick-active">R2: 20S</span>
+                  <span class="tick-red">R3: 12S</span>
+                </div>
+              </div>
+            </div>
           </div>
 
-          <!-- Story 2: Launch Video (muted, tap for sound) -->
+          <!-- BEAT 2: LAUNCH REEL HUD MONITOR (MUTED + TAP FOR SOUND) -->
           <div class="story-video-card reveal-block" id="story-video-section">
+            <div class="crosshair-tl" aria-hidden="true"></div>
+            <div class="crosshair-br" aria-hidden="true"></div>
             <div class="video-head">
               <div>
-                <span class="eyebrow">Launch Reel</span>
-                <h2>See the Arena in 20 seconds</h2>
+                <span class="eyebrow">[LAUNCH REEL // 20-SECOND MISSION BRIEFING]</span>
+                <h2>C11 Telemetry Preview</h2>
               </div>
-              <button class="btn btn-ghost btn-sm" type="button" id="video-sound-btn" aria-pressed="false">
+              <button class="btn btn-hud-outline btn-sm" type="button" id="video-sound-btn" aria-pressed="false">
                 Tap for sound
               </button>
             </div>
@@ -105,78 +207,103 @@
             </div>
           </div>
 
-          <!-- Story 3: Level Cards (Easy / Medium / Hard + Unlocks) -->
-          <section class="story-section reveal-block" aria-labelledby="levels-heading">
+          <!-- BEAT 3: THREE ORBITAL PATHWAYS ("C11 TAKES STEPS") + RED UNLOCK TELEMETRY -->
+          <section class="story-section hud-section reveal-block" aria-labelledby="levels-heading">
             <div class="section-head">
               <div>
-                <span class="eyebrow">Progression</span>
-                <h2 id="levels-heading">Three timed rounds, plus server-locked drills</h2>
+                <span class="eyebrow">ORBITAL PROGRESSION · MODULE 02</span>
+                <h2 id="levels-heading">C11® takes steps: three timed rounds &amp; locked drills</h2>
               </div>
+              <span class="mono-tag">EVERY PLAYER PLAYS ALL 30 QUESTIONS</span>
             </div>
 
             <div class="level-grid">
-              <article class="level-card easy">
+              <article class="level-card easy" data-orbit="easy">
                 <div class="level-head">
-                  <span class="round-tag">ROUND 01 · EASY</span>
-                  <span class="mono-tag">30s / question</span>
+                  <span class="round-tag">01 · EASY ORBIT</span>
+                  <span class="mono-tag">30s / Q</span>
                 </div>
                 <h3>Core C Syntax</h3>
-                <p class="muted">Types, printf/scanf, operators, conditionals, loops, and basic strings from a 50-question pool.</p>
-                <div class="level-foot">10 random questions · 100 base pts</div>
+                <p class="muted">Types, printf/scanf formatting, operators, loops, and strings sampled from 50 verified questions.</p>
+                <div class="level-foot">
+                  <span>10 RANDOM Q</span>
+                  <span class="foot-pts">100 BASE PTS</span>
+                </div>
               </article>
 
-              <article class="level-card medium">
+              <article class="level-card medium" data-orbit="medium">
                 <div class="level-head">
-                  <span class="round-tag medium">ROUND 02 · MEDIUM</span>
-                  <span class="mono-tag">20s / question</span>
+                  <span class="round-tag medium">02 · MEDIUM ORBIT</span>
+                  <span class="mono-tag">20s / Q</span>
                 </div>
                 <h3>Pointers &amp; Memory</h3>
-                <p class="muted">Pointer basics, bitwise ops, static locals, structs, unions, and heap allocation from 50 questions.</p>
-                <div class="level-foot">10 random questions · 150 base pts</div>
+                <p class="muted">Pointer arithmetic, bitwise masks, static storage, structs, unions, and heap lifetime across 50 questions.</p>
+                <div class="level-foot">
+                  <span>10 RANDOM Q</span>
+                  <span class="foot-pts">150 BASE PTS</span>
+                </div>
               </article>
 
-              <article class="level-card hard">
+              <article class="level-card hard" data-orbit="hard">
                 <div class="level-head">
-                  <span class="round-tag hard">ROUND 03 · HARD</span>
-                  <span class="mono-tag">12s / question</span>
+                  <span class="round-tag hard">03 · HARD INTERSECT</span>
+                  <span class="mono-tag">12s / Q</span>
                 </div>
                 <h3>Systems &amp; Edge Cases</h3>
-                <p class="muted">Double pointers, macro expansion, precedence traps, signed/unsigned rules, and UB awareness.</p>
-                <div class="level-foot">10 random questions · 200 base pts</div>
+                <p class="muted">Double pointers, macro expansion hazards, operator precedence, integer promotions, and UB checks.</p>
+                <div class="level-foot">
+                  <span>10 RANDOM Q</span>
+                  <span class="foot-pts">200 BASE PTS</span>
+                </div>
               </article>
             </div>
 
+            <!-- SDF-STYLE RED WIREFRAME SERVER LOCK MONITOR -->
             <div class="unlock-strip">
               <div class="unlock-box" id="card-practice-status">
-                <strong>Untimed Practice (90 Q)</strong>
+                <div class="unlock-meta">
+                  <span class="unlock-code">GATE-01 // SERVER LOCKED</span>
+                  <strong>Untimed Practice (90 Q)</strong>
+                </div>
                 <span id="card-practice-sub">Unlocks after 1 ranked completion</span>
               </div>
               <div class="unlock-box" id="card-boss-status">
-                <strong>Boss Set (15 Q)</strong>
+                <div class="unlock-meta">
+                  <span class="unlock-code">GATE-03 // CLEARANCE REQ</span>
+                  <strong>Boss Set (15 Q)</strong>
+                </div>
                 <span id="card-boss-sub">Unlocks after 3 ranked completions</span>
               </div>
             </div>
           </section>
 
-          <!-- Story 4: Top 5 Global Standings + Player Badges -->
+          <!-- BEAT 4: HORIZON CONTRAST BAND + TOP 5 STANDINGS + BADGES -->
           <section class="story-section reveal-block" aria-labelledby="top5-heading">
+            <div class="horizon-banner">
+              <div class="horizon-arc" aria-hidden="true"></div>
+              <p class="horizon-quote">[PRECISION IS BUILT ONE POINTER AT A TIME]</p>
+            </div>
+
             <div class="top5-grid">
               <div class="panel-card">
                 <div class="telemetry-head">
-                  <h2 id="top5-heading">Top 5 standings</h2>
-                  <button class="text-link" type="button" id="go-leaderboard-btn">Full board →</button>
+                  <div>
+                    <span class="eyebrow">LIVE STANDINGS</span>
+                    <h2 id="top5-heading">Top 5 leaderboard</h2>
+                  </div>
+                  <button class="text-link" type="button" id="go-leaderboard-btn">FULL BOARD →</button>
                 </div>
 
                 <div class="telemetry-kpis">
                   <div class="kpi-row">
-                    <span class="kpi-label">Top score</span>
+                    <span class="kpi-label">HIGHEST SCORE</span>
                     <div class="kpi-val-wrap">
                       <strong class="kpi-val" id="highlight-top-score">—</strong>
                       <span class="kpi-sub" id="highlight-top-player">No runs recorded</span>
                     </div>
                   </div>
                   <div class="kpi-row">
-                    <span class="kpi-label">Fastest clear</span>
+                    <span class="kpi-label">FASTEST CLEAR</span>
                     <div class="kpi-val-wrap">
                       <strong class="kpi-val" id="highlight-best-time">—</strong>
                       <span class="kpi-sub" id="highlight-best-player">No runs recorded</span>
@@ -191,7 +318,10 @@
 
               <div class="panel-card" id="profile-panel">
                 <div class="telemetry-head">
-                  <h2>Your profile &amp; badges</h2>
+                  <div>
+                    <span class="eyebrow">DEVICE TELEMETRY</span>
+                    <h2>Profile &amp; Badges</h2>
+                  </div>
                   <span class="mono-tag" id="profile-runs-tag">0 ranked runs</span>
                 </div>
                 <p class="muted" id="profile-summary-line">
@@ -202,38 +332,86 @@
             </div>
           </section>
 
-          <!-- Story 5: Name Entry & Start -->
-          <section class="story-entry-card reveal-block" id="entry-section" aria-labelledby="entry-heading">
-            <div class="eyebrow">Ready to compile</div>
-            <h2 id="entry-heading">Claim your unique handle &amp; start</h2>
-            <p class="muted" id="returning-banner">
-              Pick a unique name (2–24 chars). Returning devices are recognized automatically.
-            </p>
+          <!-- BEAT 5: FULL-BLEED ANGLED SIGNAL-RED SOLUTION FINALE & HANDLE ENTRY -->
+          <section class="red-finale-wrap reveal-block" id="entry-section" aria-labelledby="entry-heading">
+            <div class="red-wedge-top" aria-hidden="true">
+              <svg viewBox="0 0 1200 64" preserveAspectRatio="none">
+                <polygon points="0,64 1200,8 1200,64" fill="#d8291b" />
+              </svg>
+            </div>
 
-            <form id="start-ranked-form" class="entry-form" novalidate>
-              <div class="field-group">
-                <label class="field-label" for="player-name">Unique player handle</label>
-                <div class="input-row">
-                  <input
-                    id="player-name"
-                    name="playerName"
-                    type="text"
-                    minlength="2"
-                    maxlength="24"
-                    placeholder="ptr_wizard"
-                    autocomplete="nickname"
-                    required
-                  />
-                  <button class="btn btn-primary" type="submit" id="start-ranked-btn">
-                    Start Ranked Arena
-                  </button>
-                  <button class="btn btn-ghost" type="button" id="go-practice-btn">
-                    Practice Mode
-                  </button>
-                </div>
+            <div class="red-finale-body">
+              <div class="red-finale-head">
+                <span class="red-kicker">C11-X3 // READY TO COMPILE</span>
+                <h2 id="entry-heading" class="red-display-title">
+                  BECOME PART<br />OF THE SOLUTION
+                </h2>
+                <p class="red-brief" id="returning-banner">
+                  CLAIM A UNIQUE CALLSIGN (2–24 CHARS). RETURNING DEVICES ARE REMEMBERED AUTOMATICALLY, EVERY RUN IS TIMED SERVER-SIDE, AND TOP SCORES SYNC GLOBALLY.
+                </p>
               </div>
-              <p id="start-error" class="inline-error hidden" role="alert"></p>
-            </form>
+
+              <div class="red-manifest-title">-ARENA PROTOCOLS-</div>
+              <ul class="red-manifest-list" aria-label="Mission sequence summary">
+                <li>
+                  <span class="rm-idx">01</span>
+                  <span class="rm-name">ROUND 01 · EASY SYNTAX</span>
+                  <span class="rm-pct">30S/Q</span>
+                  <span class="rm-state">ACTIVE ▪</span>
+                </li>
+                <li>
+                  <span class="rm-idx">02</span>
+                  <span class="rm-name">ROUND 02 · POINTERS &amp; MEMORY</span>
+                  <span class="rm-pct">20S/Q</span>
+                  <span class="rm-state">ACTIVE ▪</span>
+                </li>
+                <li>
+                  <span class="rm-idx">03</span>
+                  <span class="rm-name">ROUND 03 · SYSTEMS &amp; EDGE CASES</span>
+                  <span class="rm-pct">12S/Q</span>
+                  <span class="rm-state">ACTIVE ▪</span>
+                </li>
+                <li>
+                  <span class="rm-idx">04</span>
+                  <span class="rm-name">UNTIMED PRACTICE BANK</span>
+                  <span class="rm-pct">90 Q</span>
+                  <span class="rm-state">1ST CLEAR ▪</span>
+                </li>
+                <li>
+                  <span class="rm-idx">05</span>
+                  <span class="rm-name">BOSS CLEARANCE SET</span>
+                  <span class="rm-pct">15 Q</span>
+                  <span class="rm-state">3RD CLEAR ▪</span>
+                </li>
+              </ul>
+
+              <form id="start-ranked-form" class="entry-form red-entry-box" novalidate>
+                <div class="field-group">
+                  <label class="field-label red-field-label" for="player-name">UNIQUE PLAYER HANDLE</label>
+                  <div class="input-row">
+                    <input
+                      id="player-name"
+                      name="playerName"
+                      type="text"
+                      minlength="2"
+                      maxlength="24"
+                      placeholder="ptr_wizard"
+                      autocomplete="nickname"
+                      required
+                    />
+                    <button class="btn btn-finale-primary" type="submit" id="start-ranked-btn">
+                      Start Ranked Arena
+                    </button>
+                    <button class="btn btn-finale-ghost" type="button" id="go-practice-btn">
+                      Practice Mode
+                    </button>
+                  </div>
+                </div>
+                <p id="start-error" class="inline-error hidden" role="alert"></p>
+              </form>
+
+              <div class="red-mega-footer" aria-hidden="true">C11 ARENA</div>
+            </div>
           </section>
         </section>
 
@@ -274,7 +452,7 @@
               <h2 id="review-title">Round 1 review</h2>
               <p id="review-subtitle" class="muted"></p>
             </div>
-            <button class="btn btn-primary" type="button" id="next-round-btn">
+            <button class="btn btn-signal" type="button" id="next-round-btn">
               Start Round 2 (20s/q)
             </button>
           </div>
@@ -282,7 +460,7 @@
           <div class="review-list" id="round-review-list"></div>
 
           <div class="review-footer">
-            <button class="btn btn-primary" type="button" id="next-round-btn-bottom">
+            <button class="btn btn-signal" type="button" id="next-round-btn-bottom">
               Start Next Round
             </button>
           </div>
@@ -298,7 +476,7 @@
                 <p class="muted" id="results-sub"></p>
               </div>
               <div class="results-actions">
-                <button class="btn btn-primary" type="button" id="play-again-btn">Play again</button>
+                <button class="btn btn-signal" type="button" id="play-again-btn">Play again</button>
                 <button class="btn btn-ghost" type="button" id="results-practice-btn">Open Practice</button>
                 <button class="btn btn-ghost" type="button" id="results-leaderboard-btn">Standings</button>
               </div>
@@ -350,12 +528,12 @@
         <!-- UNTIMED PRACTICE & BOSS MODE -->
         <section id="view-practice" class="view">
           <div id="practice-locked-card" class="panel-card hidden">
-            <div class="eyebrow">Server-enforced unlock</div>
+            <div class="eyebrow">SERVER-ENFORCED UNLOCK</div>
             <h2>Untimed Practice is locked</h2>
             <p class="muted" id="practice-locked-msg">
               Finish 1 full Ranked Arena run first to unlock all 90 Untimed Practice questions (and 3 ranked runs to unlock the 15-question Boss Set).
             </p>
-            <button class="btn btn-primary" type="button" id="locked-start-ranked-btn">
+            <button class="btn btn-signal" type="button" id="locked-start-ranked-btn">
               Go to Ranked Arena
             </button>
           </div>
@@ -402,7 +580,7 @@
               <div class="practice-explanation hidden" id="practice-explanation">
                 <strong id="practice-exp-title"></strong>
                 <p id="practice-exp-body"></p>
-                <button class="btn btn-primary" type="button" id="practice-next-btn">Next question →</button>
+                <button class="btn btn-signal" type="button" id="practice-next-btn">Next question →</button>
               </div>
             </div>
           </div>
@@ -413,6 +591,7 @@
           <div class="panel-card">
             <div class="panel-head">
               <div>
+                <span class="eyebrow">TELEMETRY LOGS</span>
                 <h2>Global standings</h2>
                 <p class="muted">Sorted by highest score, then fastest total completion time</p>
               </div>
@@ -456,6 +635,27 @@
         </section>
       </main>
     </div>
+
+    <!-- BOTTOM TELEMETRY STRIP -->
+    <footer class="hud-bottombar" aria-hidden="true">
+      <div class="hud-bottom-inner">
+        <div class="hud-wave">
+          <span>SINUSOID OF C11: ACTIVE</span>
+          <svg width="46" height="12" viewBox="0 0 46 12">
+            <path d="M1 6 Q 7 1, 13 6 T 25 6 T 37 6 T 45 6" fill="none" stroke="rgba(255,255,255,0.65)" stroke-width="1.2" />
+          </svg>
+        </div>
+        <div class="hud-bottom-mid">LOADING QUALITY ASSESSMENT ARENA // AUTHORITATIVE SERVER CHECKS</div>
+        <div class="hud-progress-ticks" id="scroll-progress-ticks">
+          <span data-pct="0">0%</span>
+          <span data-pct="20">20%</span>
+          <span data-pct="40">40%</span>
+          <span data-pct="60">60%</span>
+          <span data-pct="80">80%</span>
+          <span data-pct="100">100%</span>
+        </div>
+      </div>
+    </footer>
 
     <script src="/app.js" type="module"></script>
   </body>
