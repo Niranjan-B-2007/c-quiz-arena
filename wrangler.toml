@@ -10,5 +10,5 @@ run_worker_first = ["/api/*"]
 [[d1_databases]]
 binding = "DB"
 database_name = "c-quiz-arena-db"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "626c298d-d1a0-4188-8960-3d358bfc9bd6"
 migrations_dir = "migrations"
