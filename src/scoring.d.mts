@@ -64,3 +64,9 @@ export function evaluateUnlockedBadges(input: {
   totalTimeMs: number;
   timeouts: number;
 }): { allBadgeIds: string[]; newlyUnlocked: BadgeMeta[] };
+
+export function selectBalancedRoundQuestions(
+  rows: Array<{ id: number; code_snippet?: string | null; codeSnippet?: string | null }>,
+  perRound?: number,
+  rng?: () => number
+): number[];

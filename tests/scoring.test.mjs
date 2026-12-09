@@ -6,13 +6,14 @@ import {
   evaluateRankedAnswer,
   evaluateUnlockedBadges,
   NETWORK_GRACE_MS,
+  selectBalancedRoundQuestions,
   TIME_LIMITS_MS,
 } from "../src/scoring.mjs";
 
-test("TIME_LIMITS_MS uses 30s easy, 20s medium, 12s hard", () => {
+test("TIME_LIMITS_MS uses 30s easy, 25s medium, 20s hard", () => {
   assert.equal(TIME_LIMITS_MS.easy, 30_000);
-  assert.equal(TIME_LIMITS_MS.medium, 20_000);
-  assert.equal(TIME_LIMITS_MS.hard, 12_000);
+  assert.equal(TIME_LIMITS_MS.medium, 25_000);
+  assert.equal(TIME_LIMITS_MS.hard, 20_000);
 });
 
 test("evaluateRankedAnswer awards base + speed + streak bonuses accurately", () => {
@@ -32,7 +33,7 @@ test("evaluateRankedAnswer awards base + speed + streak bonuses accurately", () 
   const third = evaluateRankedAnswer({
     difficulty: "hard",
     isCorrect: true,
-    elapsedMs: 6_000,
+    elapsedMs: TIME_LIMITS_MS.hard / 2,
     currentStreak: 2,
   });
   assert.equal(third.acceptedAsCorrect, true);
@@ -116,4 +117,18 @@ test("XP and badge unlocks progress across 1 and 3 ranked completions", () => {
   });
   assert.ok(b3.allBadgeIds.includes("boss_challenger"));
   assert.equal(b3.newlyUnlocked.length, 1);
+});
+
+test("selectBalancedRoundQuestions picks 5 theory and 5 code-output questions", () => {
+  const rows = [];
+  for (let i = 1; i <= 12; i++) rows.push({ id: i, code_snippet: null });
+  for (let i = 101; i <= 112; i++) rows.push({ id: i, code_snippet: `int x = ${i};` });
+
+  const picked = selectBalancedRoundQuestions(rows, 10);
+  assert.equal(picked.length, 10);
+  assert.equal(new Set(picked).size, 10);
+  const theoryCount = picked.filter((id) => id < 100).length;
+  const codeCount = picked.filter((id) => id > 100).length;
+  assert.equal(theoryCount, 5);
+  assert.equal(codeCount, 5);
 });

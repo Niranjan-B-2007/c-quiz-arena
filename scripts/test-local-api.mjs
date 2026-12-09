@@ -39,8 +39,8 @@ async function run() {
   assert.equal(start.status, 200);
   assert.equal(start.data.totalQuestions, 30);
   assert.equal(start.data.roundTimersMs.easy, 30_000);
-  assert.equal(start.data.roundTimersMs.medium, 20_000);
-  assert.equal(start.data.roundTimersMs.hard, 12_000);
+  assert.equal(start.data.roundTimersMs.medium, 25_000);
+  assert.equal(start.data.roundTimersMs.hard, 20_000);
   assert.equal(start.data.question.correctIndex, undefined, "correctIndex must never leak to client");
   assert.equal(start.data.question.explanation, undefined, "explanation must never leak to client");
 
@@ -54,9 +54,17 @@ async function run() {
   const sessionId = start.data.sessionId;
   let currentQ = start.data.question;
   let finalPayload = null;
+  const countsByRound = {
+    easy: { theory: 0, code: 0 },
+    medium: { theory: 0, code: 0 },
+    hard: { theory: 0, code: 0 },
+  };
 
   for (let i = 0; i < 30; i++) {
     assert.equal(currentQ.index, i);
+    const roundDiff = i < 10 ? "easy" : i < 20 ? "medium" : "hard";
+    if (currentQ.codeSnippet) countsByRound[roundDiff].code++;
+    else countsByRound[roundDiff].theory++;
     const key = currentQ.prompt + "||" + (currentQ.codeSnippet ?? "");
     const correctIdx = answerLookup.get(key);
     assert.notEqual(correctIdx, undefined, `Missing lookup for question ${i}: ${currentQ.prompt}`);
@@ -103,6 +111,10 @@ async function run() {
   }
 
   assert.ok(finalPayload, "Expected final completion payload");
+  for (const d of ["easy", "medium", "hard"]) {
+    assert.equal(countsByRound[d].theory, 5, `${d} expected 5 theory questions`);
+    assert.equal(countsByRound[d].code, 5, `${d} expected 5 code-output questions`);
+  }
   assert.equal(finalPayload.summary.rawCorrect, 28);
   assert.ok(finalPayload.summary.score > 0);
   assert.ok(finalPayload.summary.topicBreakdown.length > 0);

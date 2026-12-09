@@ -6,7 +6,7 @@
     <title>C Quiz Arena — College C Programming Quiz</title>
     <meta
       name="description"
-      content="3 timed rounds. 30 questions. Practice C basics, pointers, macros, and memory rules, and see where you rank."
+      content="3 timed rounds. 30 questions. Practice C basics, arrays, strings, functions, pointers, and structs, and see where you rank."
     />
     <link
       rel="icon"
@@ -117,8 +117,8 @@
                 <span class="step-kicker">Step 01 · Write</span>
                 <h2>Read real C code</h2>
                 <p class="muted">
-                  Real C syntax, pointers, loops, strings, and structs.<br />
-                  50 Easy, 50 Medium, and 50 Hard questions.
+                  Real C syntax, loops, arrays, strings, and basic pointers.<br />
+                  72 Easy, 75 Medium, and 50 Hard questions.
                 </p>
               </article>
 
@@ -126,7 +126,7 @@
                 <span class="step-kicker amber-text">Step 02 · Compile</span>
                 <h2>Beat the shrinking clock</h2>
                 <p class="muted">
-                  30s Easy, 20s Medium, and 12s Hard per question.<br />
+                  30s Easy, 25s Medium, and 20s Hard per question.<br />
                   Faster answers and streaks score bonus points.
                 </p>
               </article>
@@ -158,38 +158,38 @@
                 <h2 id="decks-heading">Rounds &amp; Topic Decks</h2>
                 <p class="muted">Everyone plays all 3 rounds (30 questions total)</p>
               </div>
-              <span class="mono-tag">150 Ranked · 90 Practice · 15 Boss</span>
+              <span class="mono-tag">197 Ranked · 90 Practice · 15 Boss</span>
             </div>
 
             <div class="little-cards-grid">
               <article class="little-card card-blue">
                 <div class="lc-top">
                   <span class="lc-pill">Round 1 · 30s/Q</span>
-                  <span class="lc-count">50 Q</span>
+                  <span class="lc-count">72 Q</span>
                 </div>
-                <h3>C Syntax &amp; Control Flow</h3>
-                <p>Variables, printf/scanf, conditionals, loops, arrays, and core functions.</p>
-                <div class="lc-foot">10 random questions</div>
+                <h3>Basics &amp; Control Flow</h3>
+                <p>Variables, printf/scanf, operators, conditions, loops, and C essentials.</p>
+                <div class="lc-foot">5 theory + 5 code questions</div>
               </article>
 
               <article class="little-card card-amber">
                 <div class="lc-top">
-                  <span class="lc-pill">Round 2 · 20s/Q</span>
-                  <span class="lc-count">50 Q</span>
+                  <span class="lc-pill">Round 2 · 25s/Q</span>
+                  <span class="lc-count">75 Q</span>
                 </div>
-                <h3>Pointers, Structs &amp; Bitwise</h3>
-                <p>Pointer arithmetic, bitwise masks, static locals, strings, and heap memory.</p>
-                <div class="lc-foot">10 random questions</div>
+                <h3>Arrays, Strings &amp; Functions</h3>
+                <p>Arrays, strings, functions, parameters, scope, and basic recursion.</p>
+                <div class="lc-foot">5 theory + 5 code questions</div>
               </article>
 
               <article class="little-card card-red">
                 <div class="lc-top">
-                  <span class="lc-pill">Round 3 · 12s/Q</span>
+                  <span class="lc-pill">Round 3 · 20s/Q</span>
                   <span class="lc-count">50 Q</span>
                 </div>
-                <h3>Macros &amp; Edge Cases</h3>
-                <p>Double pointers, macro traps, precedence rules, and tricky undefined behaviour.</p>
-                <div class="lc-foot">10 random questions</div>
+                <h3>Pointers, Structs &amp; Tracing</h3>
+                <p>Basic pointers, structs, sorting, searching, and step-by-step output.</p>
+                <div class="lc-foot">5 theory + 5 code questions</div>
               </article>
 
               <article class="little-card card-dark unlock-card" id="card-practice-status">
@@ -348,7 +348,7 @@
               <p id="review-subtitle" class="muted"></p>
             </div>
             <button class="btn btn-primary" type="button" id="next-round-btn">
-              Start Round 2 (20s/q)
+              Start Round 2 (25s/q)
             </button>
           </div>
 
@@ -435,22 +435,22 @@
               <button class="little-card card-blue practice-deck-btn" type="button" data-pdiff="easy">
                 <div class="lc-top"><span class="lc-pill">Beginner</span><span class="lc-count">30 Q</span></div>
                 <h3>Easy Deck</h3>
-                <p>Variables, loops, conditions, arrays.</p>
+                <p>Variables, printf/scanf, loops, conditions.</p>
               </button>
               <button class="little-card card-amber practice-deck-btn" type="button" data-pdiff="medium">
                 <div class="lc-top"><span class="lc-pill">Intermediate</span><span class="lc-count">30 Q</span></div>
                 <h3>Medium Deck</h3>
-                <p>Pointers, bitwise, structs, memory.</p>
+                <p>Arrays, strings, functions, basic pointers.</p>
               </button>
               <button class="little-card card-red practice-deck-btn" type="button" data-pdiff="hard">
-                <div class="lc-top"><span class="lc-pill">Advanced</span><span class="lc-count">30 Q</span></div>
+                <div class="lc-top"><span class="lc-pill">Challenge</span><span class="lc-count">30 Q</span></div>
                 <h3>Hard Deck</h3>
-                <p>Macros, precedence, tricky undefined behaviour.</p>
+                <p>Structs, recursion, searching, code tracing.</p>
               </button>
               <button class="little-card card-dark-red practice-deck-btn" type="button" data-pdiff="boss" id="practice-boss-deck-btn">
                 <div class="lc-top"><span class="lc-pill" id="practice-boss-deck-pill">3 Quizzes</span><span class="lc-count">15 Q</span></div>
                 <h3>Boss Set</h3>
-                <p>Curated tough C output puzzles.</p>
+                <p>Curated C output puzzles.</p>
               </button>
             </div>
 

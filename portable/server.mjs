@@ -13,6 +13,7 @@ import {
   evaluateUnlockedBadges,
   QUESTIONS_PER_ROUND,
   ROUND_ORDER,
+  selectBalancedRoundQuestions,
   TIME_LIMITS_MS,
   TOTAL_RANKED_QUESTIONS,
 } from "./scoring.mjs";
@@ -558,18 +559,19 @@ async function handleApi(req, res, url) {
 
     const selectedIds = [];
     const pickStmt = db.prepare(
-      "SELECT id FROM questions WHERE mode = 'ranked' AND difficulty = ? ORDER BY RANDOM() LIMIT ?"
+      "SELECT id, code_snippet FROM questions WHERE mode = 'ranked' AND difficulty = ?"
     );
     for (const difficulty of ROUND_ORDER) {
-      const rows = pickStmt.all(difficulty, QUESTIONS_PER_ROUND);
-      if (rows.length < QUESTIONS_PER_ROUND) {
+      const rows = pickStmt.all(difficulty);
+      const pickedIds = selectBalancedRoundQuestions(rows, QUESTIONS_PER_ROUND);
+      if (pickedIds.length < QUESTIONS_PER_ROUND) {
         return sendError(
           res,
           `Insufficient ranked questions seeded for '${difficulty}' (found ${rows.length}, need ${QUESTIONS_PER_ROUND})`,
           503
         );
       }
-      for (const r of rows) selectedIds.push(r.id);
+      for (const id of pickedIds) selectedIds.push(id);
     }
 
     const firstQuestion = db.prepare("SELECT * FROM questions WHERE id = ?").get(selectedIds[0]);

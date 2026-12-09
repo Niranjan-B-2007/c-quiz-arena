@@ -13,6 +13,8 @@ wrangler.local.toml
 # Ranked questions & generated ranked SQL must NEVER be committed to public repo
 data/ranked-questions.json
 data/ranked-seed.sql
+data/c_quiz_beginner_150.txt
+data/c_quiz_extra_theory.txt
 data/*.db
 data/*.db-*
 data/.runtime.json

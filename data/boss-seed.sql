@@ -1,50 +1,83 @@
 -- Auto-generated seed file for mode='boss'. Do not edit manually.
 DELETE FROM questions WHERE mode = 'boss';
 
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('boss-01', 'boss', 'boss', 'Pointers', 'What is the output?', 'int a[] = {10, 20, 30, 40};
-int *p = a;
-int **pp = &p;
-(*pp) += 2;
-printf("%d", *p);', '["10","20","30","40"]', 2, '*pp is p; incrementing *pp by 2 shifts p to a[2] (30).', 1);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('boss-02', 'boss', 'boss', 'Pointers', 'What is the output?', 'int a[2][3] = {{1,2,3},{4,5,6}};
-int *p = (int *)(&a + 1);
-printf("%d", *(p - 4));', '["2","3","4","5"]', 1, '&a + 1 points past all 6 ints; stepping back 4 ints lands on 3.', 1);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('boss-03', 'boss', 'boss', 'Pointers', 'What is the output?', 'const char *words[] = {"alpha", "beta", "gamma"};
-const char **pp = words + 1;
-printf("%s", *pp + 2);', '["beta","ta","mma","lpha"]', 1, '*pp is "beta", and +2 advances past ''b'',''e'' leaving "ta".', 1);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('boss-04', 'boss', 'boss', 'Bitwise', 'What is the output?', 'unsigned int x = 0x5A;
-x = ((x & 0xF0) >> 4) | ((x & 0x0F) << 4);
-printf("%X", x);', '["5A","A5","F0","0F"]', 1, 'Swaps the upper and lower 4-bit nibbles of 0x5A -> 0xA5.', 1);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('boss-05', 'boss', 'boss', 'Bitwise', 'What is the output?', 'int a = 19, b = 12;
-printf("%d", (a ^ b) & -(a ^ b));', '["7","1","4","16"]', 1, '19 ^ 12 is 31 (11111), whose lowest set bit is 1.', 1);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('boss-06', 'boss', 'boss', 'Operators & Precedence', 'What is the output?', 'int x = 1, y = 2, z = 3;
-int r = x < y < z;
-printf("%d", r);', '["1","0","3","2"]', 0, 'Left-associative: (1 < 2) yields 1, and 1 < 3 yields 1.', 1);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('boss-07', 'boss', 'boss', 'Operators & Precedence', 'What is the output?', 'int a = 3, b = 3, c = 3;
-printf("%d", a == b == c);', '["1","0","3","9"]', 1, '(a == b) yields 1, and 1 == 3 yields 0.', 1);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('boss-08', 'boss', 'boss', 'Preprocessor & Macros', 'What is the output?', '#define SWAP(T, a, b) do { T t = a; a = b; b = t; } while (0)
-int x = 4, y = 9;
-if (x < y) SWAP(int, x, y); else x = 0;
-printf("%d %d", x, y);', '["0 9","9 4","4 9","9 0"]', 1, 'do { ... } while (0) lets SWAP act as a single statement before else.', 1);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('boss-09', 'boss', 'boss', 'Preprocessor & Macros', 'What is the output?', '#define INC(x) ((x) + 1)
-#define APPLY(f, v) f(f(v))
-printf("%d", APPLY(INC, 10));', '["11","12","10","20"]', 1, 'APPLY expands to INC(INC(10)) = ((10 + 1) + 1) = 12.', 1);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('boss-10', 'boss', 'boss', 'Structs & Unions', 'What is the output?', 'struct A { char c; int i; };
-printf("%d", sizeof(struct A) >= sizeof(char) + sizeof(int));', '["0","1","5","8"]', 1, 'Alignment padding ensures sizeof(struct A) is at least the sum of members.', 1);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('boss-11', 'boss', 'boss', 'Control Flow & Loops', 'What is the output?', 'int x = 0;
-for (int i = 0; i < 3; i++) {
-    switch (i) {
-        case 0: x += 1; break;
-        case 1: x += 2; continue;
-        default: x += 4;
-    }
-    x += 10;
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('boss-01', 'boss', 'boss', 'Pointers', 'What is the output?', 'void swap(int *x, int *y) {
+    int t = *x;
+    *x = *y;
+    *y = t;
 }
-printf("%d", x);', '["37","27","17","25"]', 1, 'continue skips x += 10 on i == 1: (1+10) + 2 + (4+10) = 27.', 1);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('boss-12', 'boss', 'boss', 'Pointers', 'What is the output?', 'int f1(int x){ return x + 2; }
-int f2(int x){ return x * 3; }
-int (*fns[2])(int) = {f1, f2};
-printf("%d", fns[1](fns[0](4)));', '["14","18","12","10"]', 1, 'fns[0](4) is 6; fns[1](6) is 18.', 1);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('boss-13', 'boss', 'boss', 'Undefined Behavior', 'Why is reading a `float` object through an `int *` pointer non-portable in standard C11?', NULL, '["Strict aliasing violation (undefined behavior)","int is always 16-bit","floats cannot be addressed with &","Link error in stdlib"]', 0, 'Accessing an object through an incompatible type pointer violates strict aliasing; use memcpy.', 0);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('boss-14', 'boss', 'boss', 'Undefined Behavior', 'What happens when `printf(user_str);` receives `"%s%s%n"` from untrusted input?', NULL, '["Prints literally","Format string vulnerability (undefined behavior)","Syntax error","Truncates at %"]', 1, 'Untrusted format specifiers read/write arbitrary memory; always use printf("%s", user_str).', 0);
-INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('boss-15', 'boss', 'boss', 'Memory Management', 'When `char *p = malloc(0);` returns a non-NULL pointer in C11, what may you legally do with `p`?', NULL, '["Dereference p[0] safely","Pass p to free(p) only, never dereference","Write 1 byte to *p","Cast p to int"]', 1, 'A zero-byte allocation may return NULL or a unique pointer you may pass to free(), but never dereference.', 0);
+int a = 10, b = 20;
+swap(&a, &b);
+printf("%d %d", a, b);', '["20 10","10 20","20 20","10 10"]', 0, 'swap exchanges the values stored at &a and &b, so a becomes 20 and b becomes 10.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('boss-02', 'boss', 'boss', 'Pointers', 'What is the output?', 'int a[] = {5, 10, 15, 20};
+int *p = a;
+int sum = *p + *(p + 2);
+printf("%d", sum);', '["20","15","25","30"]', 0, '*p is a[0] (5) and *(p + 2) is a[2] (15); 5 + 15 = 20.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('boss-03', 'boss', 'boss', 'Functions & Recursion', 'What is the output?', 'int mystery(int n) {
+    if (n <= 1) return 1;
+    return n + mystery(n - 2);
+}
+printf("%d", mystery(5));', '["9","15","6","8"]', 0, 'mystery(5) = 5 + mystery(3) = 5 + 3 + mystery(1) = 5 + 3 + 1 = 9.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('boss-04', 'boss', 'boss', 'Functions & Recursion', 'What is the output?', 'void rev(int n) {
+    if (n == 0) return;
+    printf("%d", n % 10);
+    rev(n / 10);
+}
+rev(147);', '["741","147","12","714"]', 0, 'Prints last digit first at each recursive call: 7, then 4, then 1 -> 741.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('boss-05', 'boss', 'boss', 'Control Flow & Loops', 'What is the output?', 'int a = 0;
+for (int i = 1; i <= 4; i++) {
+    if (i % 2 == 0) a += i;
+    else a -= 1;
+}
+printf("%d", a);', '["4","6","2","10"]', 0, 'i=1: a=-1; i=2: a=1; i=3: a=0; i=4: a=4.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('boss-06', 'boss', 'boss', 'Arrays & Strings', 'What is the output?', 'char s[] = "hello";
+for (int i = 0; s[i]; i++) {
+    if (s[i] == ''l'') s[i] = ''x'';
+}
+printf("%s", s);', '["hexxo","hexlo","hello","hxxxo"]', 0, 'Both ''l'' characters are replaced with ''x'', producing hexxo.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('boss-07', 'boss', 'boss', 'Arrays & Strings', 'What is the output?', 'int m[3][3] = {{1,2,3},{4,5,6},{7,8,9}};
+int d = 0;
+for (int i = 0; i < 3; i++) d += m[i][i];
+printf("%d", d);', '["15","12","45","18"]', 0, 'Sums main diagonal m[0][0] + m[1][1] + m[2][2] = 1 + 5 + 9 = 15.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('boss-08', 'boss', 'boss', 'Arrays & Strings', 'What is the output?', 'int a[] = {2, 4, 6, 8};
+int n = 4;
+for (int i = 0; i < n / 2; i++) {
+    int t = a[i]; a[i] = a[n - 1 - i]; a[n - 1 - i] = t;
+}
+printf("%d %d", a[0], a[2]);', '["8 4","8 6","2 6","6 4"]', 0, 'Reverses array to {8, 6, 4, 2}, so a[0] is 8 and a[2] is 4.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('boss-09', 'boss', 'boss', 'Functions & Recursion', 'What is the output?', 'int addRun(int x) {
+    static int c = 0;
+    c += x;
+    return c;
+}
+int a = addRun(2);
+int b = addRun(3);
+int d = addRun(4);
+printf("%d %d %d", a, b, d);', '["2 5 9","2 3 4","4 7 9","2 5 4"]', 0, 'static local c retains its total across calls: 0+2=2, 2+3=5, 5+4=9.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('boss-10', 'boss', 'boss', 'Structs & Enums', 'What is the output?', 'struct Item { int qty; int price; };
+struct Item cart[2] = {{2, 15}, {3, 10}};
+int total = 0;
+for (int i = 0; i < 2; i++) total += cart[i].qty * cart[i].price;
+printf("%d", total);', '["60","30","45","50"]', 0, 'total = 2 * 15 + 3 * 10 = 30 + 30 = 60.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('boss-11', 'boss', 'boss', 'Pointers', 'What is the output?', 'void bump(int a, int *b) {
+    a += 5;
+    *b += 5;
+}
+int x = 10, y = 10;
+bump(x, &y);
+printf("%d %d", x, y);', '["10 15","15 15","15 10","10 10"]', 0, 'x is passed by value (remains 10), while y is modified via pointer &y (becomes 15).', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('boss-12', 'boss', 'boss', 'Sorting & Searching', 'What is the output?', 'int a[] = {9, 4, 7, 2};
+int minIdx = 0;
+for (int i = 1; i < 4; i++) if (a[i] < a[minIdx]) minIdx = i;
+printf("%d %d", minIdx, a[minIdx]);', '["3 2","1 4","0 9","2 7"]', 0, 'Selection step finds the smallest value 2 at index 3.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('boss-13', 'boss', 'boss', 'Operators & Expressions', 'What is the output?', 'int a = 3, b = 4, c = 5;
+int res = (a + b > c) && (c - b == 1);
+printf("%d", res);', '["1","0","7","2"]', 0, '3 + 4 > 5 is true (7 > 5) and 5 - 4 == 1 is true, so logical AND evaluates to 1.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('boss-14', 'boss', 'boss', 'Control Flow & Loops', 'What is the output?', 'int total = 0;
+for (int i = 1; i <= 3; i++) {
+    for (int j = 1; j <= 3; j++) {
+        if (i == j) total += i;
+    }
+}
+printf("%d", total);', '["6","9","18","3"]', 0, 'Only pairs where i == j add to total: 1 + 2 + 3 = 6.', 1);
+INSERT INTO questions (slug, mode, difficulty, topic, prompt, code_snippet, options_json, correct_index, explanation, is_output_verified) VALUES ('boss-15', 'boss', 'boss', 'Sorting & Searching', 'Why does binary search achieve O(log n) steps while linear search takes up to O(n) steps?', NULL, '["Binary search discards half of the sorted range on each comparison","Binary search stores elements on the heap instead of stack","Linear search skips even indices","Binary search compares characters instead of numbers"]', 0, 'Halving the remaining sorted candidates on every check limits the work to log2(n) comparisons.', 0);

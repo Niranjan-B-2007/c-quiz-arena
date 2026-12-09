@@ -4,8 +4,8 @@ export const TOTAL_RANKED_QUESTIONS = QUESTIONS_PER_ROUND * ROUND_ORDER.length;
 
 export const TIME_LIMITS_MS = {
   easy: 30_000,
-  medium: 20_000,
-  hard: 12_000,
+  medium: 25_000,
+  hard: 20_000,
 };
 
 export const NETWORK_GRACE_MS = 1_500;
@@ -147,4 +147,51 @@ export function evaluateUnlockedBadges({
     allBadgeIds: Array.from(owned),
     newlyUnlocked,
   };
+}
+
+function shuffleInPlace(items, rng = Math.random) {
+  for (let i = items.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [items[i], items[j]] = [items[j], items[i]];
+  }
+  return items;
+}
+
+/**
+ * Picks a shuffled round of `perRound` question IDs balanced half theory (no codeSnippet)
+ * and half code-output (non-empty codeSnippet), topping up from the other pool if needed.
+ */
+export function selectBalancedRoundQuestions(
+  rows,
+  perRound = QUESTIONS_PER_ROUND,
+  rng = Math.random
+) {
+  const theory = [];
+  const code = [];
+  for (const row of rows) {
+    const snippet = row.code_snippet ?? row.codeSnippet ?? null;
+    if (snippet && String(snippet).trim().length > 0) {
+      code.push(row.id);
+    } else {
+      theory.push(row.id);
+    }
+  }
+
+  shuffleInPlace(theory, rng);
+  shuffleInPlace(code, rng);
+
+  const half = Math.floor(perRound / 2);
+  const pickedTheory = theory.slice(0, half);
+  const pickedCode = code.slice(0, perRound - pickedTheory.length);
+
+  if (pickedTheory.length + pickedCode.length < perRound) {
+    const extraTheory = theory.slice(pickedTheory.length);
+    const extraCode = code.slice(pickedCode.length);
+    const remaining = [...extraTheory, ...extraCode];
+    shuffleInPlace(remaining, rng);
+    const needed = perRound - (pickedTheory.length + pickedCode.length);
+    pickedTheory.push(...remaining.slice(0, needed));
+  }
+
+  return shuffleInPlace([...pickedTheory, ...pickedCode], rng);
 }

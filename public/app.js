@@ -53,8 +53,8 @@ const ROUND_LABELS = {
 };
 
 const NEXT_ROUND_CTA = {
-  easy: "Start Round 2 (20s/q)",
-  medium: "Start Round 3 (12s/q)",
+  easy: "Start Round 2 (25s/q)",
+  medium: "Start Round 3 (20s/q)",
 };
 
 const C_KEYWORDS = new Set([
@@ -735,8 +735,8 @@ function renderFinalResults(summary, lastRoundReview) {
   splitEl.textContent = "";
   [
     { label: "Easy (30s)", val: `${summary.rounds.easy}/10`, cls: "easy" },
-    { label: "Medium (20s)", val: `${summary.rounds.medium}/10`, cls: "medium" },
-    { label: "Hard (12s)", val: `${summary.rounds.hard}/10`, cls: "hard" },
+    { label: "Medium (25s)", val: `${summary.rounds.medium}/10`, cls: "medium" },
+    { label: "Hard (20s)", val: `${summary.rounds.hard}/10`, cls: "hard" },
     { label: "Max streak", val: `x${summary.maxStreak}`, cls: "medium" },
   ].forEach((r) => {
     const chip = document.createElement("span");

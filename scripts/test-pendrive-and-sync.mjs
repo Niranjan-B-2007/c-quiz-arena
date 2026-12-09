@@ -43,14 +43,22 @@ async function playFullRankedRun(baseUrl, deviceToken, playerName) {
   });
   assert.equal(start.status, 200, `Start failed on ${baseUrl}: ${JSON.stringify(start.data)}`);
   assert.equal(start.data.roundTimersMs.easy, 30_000);
-  assert.equal(start.data.roundTimersMs.medium, 20_000);
-  assert.equal(start.data.roundTimersMs.hard, 12_000);
+  assert.equal(start.data.roundTimersMs.medium, 25_000);
+  assert.equal(start.data.roundTimersMs.hard, 20_000);
 
   const sessionId = start.data.sessionId;
   let currentQ = start.data.question;
   let summary = null;
+  const countsByRound = {
+    easy: { theory: 0, code: 0 },
+    medium: { theory: 0, code: 0 },
+    hard: { theory: 0, code: 0 },
+  };
 
   for (let i = 0; i < 30; i++) {
+    const roundDiff = i < 10 ? "easy" : i < 20 ? "medium" : "hard";
+    if (currentQ.codeSnippet) countsByRound[roundDiff].code++;
+    else countsByRound[roundDiff].theory++;
     const key = currentQ.prompt + "||" + (currentQ.codeSnippet ?? "");
     const correctIdx = answerLookup.get(key);
     assert.notEqual(correctIdx, undefined, `Missing answer lookup for ${currentQ.prompt}`);
@@ -77,6 +85,10 @@ async function playFullRankedRun(baseUrl, deviceToken, playerName) {
     } else {
       currentQ = ans.data.nextQuestion;
     }
+  }
+  for (const d of ["easy", "medium", "hard"]) {
+    assert.equal(countsByRound[d].theory, 5, `${d} expected 5 theory questions on ${baseUrl}`);
+    assert.equal(countsByRound[d].code, 5, `${d} expected 5 code-output questions on ${baseUrl}`);
   }
   return summary;
 }

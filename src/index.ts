@@ -7,6 +7,7 @@ import {
   evaluateUnlockedBadges,
   QUESTIONS_PER_ROUND,
   ROUND_ORDER,
+  selectBalancedRoundQuestions,
   TIME_LIMITS_MS,
   TOTAL_RANKED_QUESTIONS,
 } from "./scoring.mjs";
@@ -279,18 +280,19 @@ async function handleRankedStart(request: Request, env: Env): Promise<Response> 
   const selectedIds: number[] = [];
   for (const difficulty of ROUND_ORDER) {
     const rows = await env.DB.prepare(
-      "SELECT id FROM questions WHERE mode = 'ranked' AND difficulty = ? ORDER BY RANDOM() LIMIT ?"
+      "SELECT id, code_snippet FROM questions WHERE mode = 'ranked' AND difficulty = ?"
     )
-      .bind(difficulty, QUESTIONS_PER_ROUND)
-      .all<{ id: number }>();
+      .bind(difficulty)
+      .all<{ id: number; code_snippet: string | null }>();
 
-    if (rows.results.length < QUESTIONS_PER_ROUND) {
+    const pickedIds = selectBalancedRoundQuestions(rows.results, QUESTIONS_PER_ROUND);
+    if (pickedIds.length < QUESTIONS_PER_ROUND) {
       return errorResponse(
         `Insufficient ranked questions seeded for '${difficulty}' (found ${rows.results.length}, need ${QUESTIONS_PER_ROUND})`,
         503
       );
     }
-    for (const r of rows.results) selectedIds.push(r.id);
+    for (const id of pickedIds) selectedIds.push(id);
   }
 
   const firstQuestion = await env.DB.prepare("SELECT * FROM questions WHERE id = ?")
