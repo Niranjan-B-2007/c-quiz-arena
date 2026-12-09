@@ -1377,6 +1377,14 @@ function setupEvents() {
 async function refreshPortableStatus() {
   try {
     const health = await apiJson("/api/health");
+    const closedBanner = $("quiz-closed-banner");
+    const startBtn = $("start-ranked-btn");
+    if (closedBanner && startBtn) {
+      const isClosed = health.quizOpen === false;
+      closedBanner.classList.toggle("hidden", !isClosed);
+      startBtn.disabled = isClosed;
+    }
+
     const bar = $("portable-bar");
     if (!bar) return;
     if (health.portable) {

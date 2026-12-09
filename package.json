@@ -16,7 +16,7 @@
     "db:seed:ranked:remote": "wrangler d1 execute c-quiz-arena-db --remote --file=./data/ranked-seed.sql",
     "verify:questions": "node scripts/verify-and-build-seeds.mjs",
     "build:pendrive": "node scripts/build-pendrive.mjs",
-    "test": "node --test tests/scoring.test.mjs"
+    "test": "node --test tests/scoring.test.mjs tests/admin.test.mjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261203.1",

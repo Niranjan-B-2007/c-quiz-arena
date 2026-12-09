@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>C Quiz Arena — Organizer Admin</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231e0e3f' stroke='%23f8ed43' stroke-width='2'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='monospace' font-weight='700' font-size='16' fill='%23ffffff'%3EC%3C/text%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/vendor/fonts.css" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar" id="topbar">
+        <div class="topbar-inner">
+          <a class="brand" href="/">
+            <span class="brand-glyph" aria-hidden="true">C</span>
+            <span class="brand-text">C Quiz Arena · Admin</span>
+          </a>
+          <div class="topbar-controls">
+            <a class="btn btn-ghost btn-sm" href="/">← Back to Quiz</a>
+            <button class="btn btn-ghost btn-sm hidden" type="button" id="admin-logout-btn">
+              Sign out
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main class="main-content admin-main">
+        <section class="panel-card admin-login-card" id="admin-login-section">
+          <span class="topic-eyebrow">Protected Organizer Console</span>
+          <h1>Admin Sign In</h1>
+          <p class="muted">Enter the admin password configured in Cloudflare secrets.</p>
+          <form id="admin-login-form" class="entry-form" novalidate>
+            <div class="field-group">
+              <label class="field-label" for="admin-password-input">Admin password</label>
+              <div class="input-row">
+                <input
+                  id="admin-password-input"
+                  name="password"
+                  type="password"
+                  autocomplete="current-password"
+                  placeholder="Enter admin password"
+                  required
+                />
+                <button class="btn btn-primary" type="submit" id="admin-login-btn">Unlock</button>
+              </div>
+            </div>
+            <p id="admin-login-error" class="inline-error hidden" role="alert"></p>
+          </form>
+        </section>
+
+        <section id="admin-dashboard" class="hidden">
+          <div class="admin-stats-grid">
+            <div class="admin-stat-box">
+              <span class="admin-stat-label">Quiz Status</span>
+              <strong class="admin-stat-val" id="stat-quiz-status">—</strong>
+            </div>
+            <div class="admin-stat-box">
+              <span class="admin-stat-label">Leaderboard Scores</span>
+              <strong class="admin-stat-val mono" id="stat-score-count">0</strong>
+            </div>
+            <div class="admin-stat-box">
+              <span class="admin-stat-label">Registered Players</span>
+              <strong class="admin-stat-val mono" id="stat-player-count">0</strong>
+            </div>
+            <div class="admin-stat-box">
+              <span class="admin-stat-label">Active Runs</span>
+              <strong class="admin-stat-val mono" id="stat-active-count">0</strong>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="admin-toolbar">
+              <div class="admin-actions-row">
+                <button class="btn btn-primary btn-sm" type="button" id="admin-toggle-quiz-btn">
+                  Close Quiz
+                </button>
+                <button class="btn btn-ghost btn-sm" type="button" id="admin-export-btn">
+                  Export CSV
+                </button>
+                <button class="btn btn-ghost btn-sm" type="button" id="admin-refresh-btn">
+                  Refresh
+                </button>
+              </div>
+              <div class="admin-actions-row">
+                <input
+                  id="admin-filter-input"
+                  class="admin-filter-input"
+                  type="search"
+                  placeholder="Filter player name..."
+                  aria-label="Filter player name"
+                />
+                <button class="btn btn-ghost btn-sm" type="button" id="admin-select-tests-btn">
+                  Select Test Players
+                </button>
+                <button class="btn btn-danger btn-sm" type="button" id="admin-delete-selected-btn" disabled>
+                  Delete Selected (0)
+                </button>
+              </div>
+            </div>
+
+            <p id="admin-feedback" class="admin-notice hidden" role="status"></p>
+
+            <div class="table-wrap">
+              <table class="leaderboard-table">
+                <thead>
+                  <tr>
+                    <th><input type="checkbox" id="admin-select-all" aria-label="Select all visible rows" /></th>
+                    <th>#</th>
+                    <th>Player</th>
+                    <th>Score</th>
+                    <th>Correct</th>
+                    <th>E / M / H</th>
+                    <th>Streak</th>
+                    <th>Time</th>
+                    <th>Saved (UTC)</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-scores-body">
+                  <tr>
+                    <td colspan="10" class="muted">No scores yet.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script src="/admin.js" defer></script>
+  </body>
+</html>

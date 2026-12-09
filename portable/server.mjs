@@ -6,6 +6,11 @@ import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import {
+  buildScoresCsv,
+  extractAdminPassword,
+  timingSafeEqualStr,
+} from "./admin.mjs";
+import {
   BADGE_CATALOG,
   computeRankedXp,
   computeTopicBreakdown,
@@ -123,6 +128,14 @@ db.exec(`
   );
 
   CREATE INDEX IF NOT EXISTS idx_leaderboard_rank ON leaderboard(score DESC, total_time_ms ASC);
+
+  CREATE TABLE IF NOT EXISTS app_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+
+  INSERT OR IGNORE INTO app_settings (key, value, updated_at) VALUES ('quiz_open', '1', 0);
 `);
 
 const lbCols = db.prepare("PRAGMA table_info(leaderboard)").all();
@@ -456,7 +469,12 @@ function readJsonBody(req) {
 }
 
 function serveStaticAsset(reqPath, req, res) {
-  const safePath = reqPath === "/" ? "/index.html" : reqPath;
+  const safePath =
+    reqPath === "/"
+      ? "/index.html"
+      : reqPath === "/admin" || reqPath === "/admin/"
+        ? "/admin.html"
+        : reqPath;
   const resolved = path.resolve(PUBLIC_DIR, "." + safePath);
   if (!resolved.startsWith(path.resolve(PUBLIC_DIR))) {
     res.writeHead(403);
@@ -501,6 +519,33 @@ function serveStaticAsset(reqPath, req, res) {
   fs.createReadStream(filePath).pipe(res);
 }
 
+function isQuizOpenDb() {
+  try {
+    const row = db.prepare("SELECT value FROM app_settings WHERE key = 'quiz_open'").get();
+    return row ? row.value !== "0" : true;
+  } catch {
+    return true;
+  }
+}
+
+function getPortableAdminSecret() {
+  return String(process.env.ADMIN_PASSWORD || "").trim();
+}
+
+function requirePortableAdmin(req, res) {
+  const expected = getPortableAdminSecret();
+  if (!expected) {
+    sendError(res, "Admin password not configured on server", 503);
+    return false;
+  }
+  const provided = extractAdminPassword(req.headers);
+  if (!provided || !timingSafeEqualStr(provided, expected)) {
+    sendError(res, "Unauthorized", 401);
+    return false;
+  }
+  return true;
+}
+
 async function handleApi(req, res, url) {
   if (url.pathname === "/api/health" && req.method === "GET") {
     const counts = db
@@ -509,6 +554,7 @@ async function handleApi(req, res, url) {
     return sendJson(res, {
       ok: true,
       portable: true,
+      quizOpen: isQuizOpenDb(),
       port: boundPort,
       lanUrls: getLanIpv4Addresses().map((ip) => `http://${ip}:${boundPort}`),
       sync: syncState,
@@ -541,6 +587,11 @@ async function handleApi(req, res, url) {
   }
 
   if (url.pathname === "/api/ranked/start" && req.method === "POST") {
+    if (!isQuizOpenDb()) {
+      return sendError(res, "The ranked quiz is currently closed by the organizer.", 403, {
+        code: "QUIZ_CLOSED",
+      });
+    }
     let body;
     try {
       body = await readJsonBody(req);
@@ -1097,6 +1148,155 @@ async function handleApi(req, res, url) {
       topic: q.topic,
       xpEarned,
       totalXp,
+    });
+  }
+
+  if (url.pathname === "/api/admin/login" && req.method === "POST") {
+    const expected = getPortableAdminSecret();
+    if (!expected) return sendError(res, "Admin password not configured on server", 503);
+    let body;
+    try {
+      body = await readJsonBody(req);
+    } catch (e) {
+      return sendError(res, e.message);
+    }
+    const provided = typeof body.password === "string" ? body.password.trim() : "";
+    if (!provided || !timingSafeEqualStr(provided, expected)) {
+      return sendError(res, "Invalid admin password", 401);
+    }
+    return sendJson(res, { ok: true });
+  }
+
+  if (url.pathname === "/api/admin/overview" && req.method === "GET") {
+    if (!requirePortableAdmin(req, res)) return;
+    const rows = db
+      .prepare(
+        `SELECT session_id, player_name, device_token, score, raw_correct, total_questions,
+                easy_correct, medium_correct, hard_correct, max_streak, total_time_ms, created_at
+         FROM leaderboard
+         ORDER BY score DESC, total_time_ms ASC, created_at ASC`
+      )
+      .all();
+    const playersCount = db.prepare("SELECT COUNT(*) as c FROM players").get()?.c ?? 0;
+    const activeSessionsCount =
+      db.prepare("SELECT COUNT(*) as c FROM quiz_sessions WHERE status = 'active'").get()?.c ?? 0;
+    return sendJson(res, {
+      ok: true,
+      quizOpen: isQuizOpenDb(),
+      playersCount,
+      activeSessionsCount,
+      entries: rows.map((r, i) => ({
+        rank: i + 1,
+        sessionId: r.session_id,
+        playerName: r.player_name,
+        deviceToken: r.device_token,
+        score: r.score,
+        rawCorrect: r.raw_correct,
+        totalQuestions: r.total_questions,
+        easyCorrect: r.easy_correct,
+        mediumCorrect: r.medium_correct,
+        hardCorrect: r.hard_correct,
+        maxStreak: r.max_streak,
+        totalTimeMs: r.total_time_ms,
+        createdAt: r.created_at,
+      })),
+    });
+  }
+
+  if (url.pathname === "/api/admin/export.csv" && req.method === "GET") {
+    if (!requirePortableAdmin(req, res)) return;
+    const rows = db
+      .prepare(
+        `SELECT session_id, player_name, score, raw_correct, total_questions,
+                easy_correct, medium_correct, hard_correct, max_streak, total_time_ms, created_at
+         FROM leaderboard
+         ORDER BY score DESC, total_time_ms ASC, created_at ASC`
+      )
+      .all();
+    const csv = buildScoresCsv(
+      rows.map((r, i) => ({
+        rank: i + 1,
+        sessionId: r.session_id,
+        playerName: r.player_name,
+        score: r.score,
+        rawCorrect: r.raw_correct,
+        totalQuestions: r.total_questions,
+        easyCorrect: r.easy_correct,
+        mediumCorrect: r.medium_correct,
+        hardCorrect: r.hard_correct,
+        maxStreak: r.max_streak,
+        totalTimeMs: r.total_time_ms,
+        createdAt: r.created_at,
+      }))
+    );
+    res.writeHead(200, {
+      "content-type": "text/csv; charset=utf-8",
+      "content-disposition": 'attachment; filename="c-quiz-arena-scores.csv"',
+      "cache-control": "no-store",
+      "content-length": Buffer.byteLength(csv),
+    });
+    res.end(csv);
+    return;
+  }
+
+  if (url.pathname === "/api/admin/quiz-status" && req.method === "POST") {
+    if (!requirePortableAdmin(req, res)) return;
+    let body;
+    try {
+      body = await readJsonBody(req);
+    } catch (e) {
+      return sendError(res, e.message);
+    }
+    if (typeof body.open !== "boolean") return sendError(res, "open must be a boolean");
+    runTx(() => {
+      db.prepare(
+        `INSERT INTO app_settings (key, value, updated_at)
+         VALUES ('quiz_open', ?, ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
+      ).run(body.open ? "1" : "0", Date.now());
+    });
+    return sendJson(res, { ok: true, quizOpen: body.open });
+  }
+
+  if (url.pathname === "/api/admin/delete" && req.method === "POST") {
+    if (!requirePortableAdmin(req, res)) return;
+    let body;
+    try {
+      body = await readJsonBody(req);
+    } catch (e) {
+      return sendError(res, e.message);
+    }
+    const playerNames = Array.isArray(body.playerNames)
+      ? body.playerNames.map((n) => sanitizePlayerName(n)).filter(Boolean)
+      : [];
+    const sessionIds = Array.isArray(body.sessionIds)
+      ? body.sessionIds
+          .filter((s) => typeof s === "string" && s.trim().length >= 8 && s.trim().length <= 64)
+          .map((s) => s.trim())
+      : [];
+    if (playerNames.length === 0 && sessionIds.length === 0) {
+      return sendError(res, "Specify at least one valid playerName or sessionId to delete");
+    }
+    runTx(() => {
+      const delLbName = db.prepare("DELETE FROM leaderboard WHERE player_name = ? COLLATE NOCASE");
+      const delQsName = db.prepare("DELETE FROM quiz_sessions WHERE player_name = ? COLLATE NOCASE");
+      const delPlName = db.prepare("DELETE FROM players WHERE player_name = ? COLLATE NOCASE");
+      for (const name of playerNames.slice(0, 100)) {
+        delLbName.run(name);
+        delQsName.run(name);
+        delPlName.run(name);
+      }
+      const delLbSid = db.prepare("DELETE FROM leaderboard WHERE session_id = ?");
+      const delQsSid = db.prepare("DELETE FROM quiz_sessions WHERE id = ?");
+      for (const sid of sessionIds.slice(0, 100)) {
+        delLbSid.run(sid);
+        delQsSid.run(sid);
+      }
+    });
+    return sendJson(res, {
+      ok: true,
+      deletedPlayers: playerNames.length,
+      deletedSessions: sessionIds.length,
     });
   }
 

@@ -1,4 +1,9 @@
 import {
+  buildScoresCsv,
+  extractAdminPassword,
+  timingSafeEqualStr,
+} from "./admin.mjs";
+import {
   BADGE_CATALOG,
   computeRankedXp,
   computeTopicBreakdown,
@@ -16,6 +21,7 @@ export interface Env {
   DB: D1Database;
   ASSETS: Fetcher;
   SYNC_SECRET?: string;
+  ADMIN_PASSWORD?: string;
 }
 
 interface QuestionRow {
@@ -211,13 +217,27 @@ async function ensureUniquePlayer(
   return { ok: true, player: created };
 }
 
+async function isQuizOpen(env: Env): Promise<boolean> {
+  try {
+    const row = await env.DB.prepare("SELECT value FROM app_settings WHERE key = 'quiz_open'")
+      .first<{ value: string }>();
+    return row ? row.value !== "0" : true;
+  } catch {
+    return true;
+  }
+}
+
 async function handleHealth(env: Env): Promise<Response> {
-  const counts = await env.DB.prepare(
-    "SELECT mode, difficulty, COUNT(*) as count FROM questions GROUP BY mode, difficulty"
-  ).all<{ mode: string; difficulty: string; count: number }>();
+  const [counts, quizOpen] = await Promise.all([
+    env.DB.prepare(
+      "SELECT mode, difficulty, COUNT(*) as count FROM questions GROUP BY mode, difficulty"
+    ).all<{ mode: string; difficulty: string; count: number }>(),
+    isQuizOpen(env),
+  ]);
 
   return jsonResponse({
     ok: true,
+    quizOpen,
     questions: counts.results,
   });
 }
@@ -257,6 +277,12 @@ async function handlePlayerRegister(request: Request, env: Env): Promise<Respons
 }
 
 async function handleRankedStart(request: Request, env: Env): Promise<Response> {
+  if (!(await isQuizOpen(env))) {
+    return errorResponse("The ranked quiz is currently closed by the organizer.", 403, {
+      code: "QUIZ_CLOSED",
+    });
+  }
+
   let body: { deviceToken?: unknown; playerName?: unknown };
   try {
     body = await request.json();
@@ -884,16 +910,179 @@ async function handlePracticeCheck(request: Request, env: Env): Promise<Response
   });
 }
 
-function timingSafeEqualStr(a: string, b: string): boolean {
-  const enc = new TextEncoder();
-  const ab = enc.encode(a);
-  const bb = enc.encode(b);
-  if (ab.length !== bb.length) return false;
-  let diff = 0;
-  for (let i = 0; i < ab.length; i++) {
-    diff |= ab[i] ^ bb[i];
+function requireAdmin(request: Request, env: Env): Response | null {
+  const expected = env.ADMIN_PASSWORD?.trim();
+  if (!expected) {
+    return errorResponse("Admin password not configured on server", 503);
   }
-  return diff === 0;
+  const provided = extractAdminPassword(request.headers);
+  if (!provided || !timingSafeEqualStr(provided, expected)) {
+    return errorResponse("Unauthorized", 401);
+  }
+  return null;
+}
+
+async function handleAdminLogin(request: Request, env: Env): Promise<Response> {
+  const expected = env.ADMIN_PASSWORD?.trim();
+  if (!expected) {
+    return errorResponse("Admin password not configured on server", 503);
+  }
+  let body: { password?: unknown };
+  try {
+    body = await request.json();
+  } catch {
+    return errorResponse("Invalid JSON body");
+  }
+  const provided = typeof body.password === "string" ? body.password.trim() : "";
+  if (!provided || !timingSafeEqualStr(provided, expected)) {
+    return errorResponse("Invalid admin password", 401);
+  }
+  return jsonResponse({ ok: true });
+}
+
+async function fetchAllAdminScores(env: Env) {
+  const rows = await env.DB.prepare(
+    `SELECT session_id, player_name, device_token, score, raw_correct, total_questions,
+            easy_correct, medium_correct, hard_correct, max_streak, total_time_ms, created_at
+     FROM leaderboard
+     ORDER BY score DESC, total_time_ms ASC, created_at ASC`
+  ).all<{
+    session_id: string;
+    player_name: string;
+    device_token: string | null;
+    score: number;
+    raw_correct: number;
+    total_questions: number;
+    easy_correct: number;
+    medium_correct: number;
+    hard_correct: number;
+    max_streak: number;
+    total_time_ms: number;
+    created_at: string;
+  }>();
+
+  return rows.results.map((r, i) => ({
+    rank: i + 1,
+    sessionId: r.session_id,
+    playerName: r.player_name,
+    deviceToken: r.device_token,
+    score: r.score,
+    rawCorrect: r.raw_correct,
+    totalQuestions: r.total_questions,
+    easyCorrect: r.easy_correct,
+    mediumCorrect: r.medium_correct,
+    hardCorrect: r.hard_correct,
+    maxStreak: r.max_streak,
+    totalTimeMs: r.total_time_ms,
+    createdAt: r.created_at,
+  }));
+}
+
+async function handleAdminOverview(request: Request, env: Env): Promise<Response> {
+  const authErr = requireAdmin(request, env);
+  if (authErr) return authErr;
+
+  const [entries, quizOpen, playerStats, activeStats] = await Promise.all([
+    fetchAllAdminScores(env),
+    isQuizOpen(env),
+    env.DB.prepare("SELECT COUNT(*) as c FROM players").first<{ c: number }>(),
+    env.DB.prepare("SELECT COUNT(*) as c FROM quiz_sessions WHERE status = 'active'").first<{ c: number }>(),
+  ]);
+
+  return jsonResponse({
+    ok: true,
+    quizOpen,
+    entries,
+    playersCount: playerStats?.c ?? 0,
+    activeSessionsCount: activeStats?.c ?? 0,
+  });
+}
+
+async function handleAdminExportCsv(request: Request, env: Env): Promise<Response> {
+  const authErr = requireAdmin(request, env);
+  if (authErr) return authErr;
+
+  const entries = await fetchAllAdminScores(env);
+  const csv = buildScoresCsv(entries);
+  return new Response(csv, {
+    status: 200,
+    headers: {
+      "content-type": "text/csv; charset=utf-8",
+      "content-disposition": 'attachment; filename="c-quiz-arena-scores.csv"',
+      "cache-control": "no-store",
+    },
+  });
+}
+
+async function handleAdminQuizStatus(request: Request, env: Env): Promise<Response> {
+  const authErr = requireAdmin(request, env);
+  if (authErr) return authErr;
+
+  let body: { open?: unknown };
+  try {
+    body = await request.json();
+  } catch {
+    return errorResponse("Invalid JSON body");
+  }
+  if (typeof body.open !== "boolean") {
+    return errorResponse("open must be a boolean");
+  }
+
+  const now = Date.now();
+  await env.DB.prepare(
+    `INSERT INTO app_settings (key, value, updated_at)
+     VALUES ('quiz_open', ?, ?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
+  )
+    .bind(body.open ? "1" : "0", now)
+    .run();
+
+  return jsonResponse({ ok: true, quizOpen: body.open });
+}
+
+async function handleAdminDelete(request: Request, env: Env): Promise<Response> {
+  const authErr = requireAdmin(request, env);
+  if (authErr) return authErr;
+
+  let body: { playerNames?: unknown; sessionIds?: unknown };
+  try {
+    body = await request.json();
+  } catch {
+    return errorResponse("Invalid JSON body");
+  }
+
+  const playerNames = Array.isArray(body.playerNames)
+    ? body.playerNames
+        .map((n) => sanitizePlayerName(n))
+        .filter((n): n is string => Boolean(n))
+    : [];
+  const sessionIds = Array.isArray(body.sessionIds)
+    ? body.sessionIds
+        .filter((s): s is string => typeof s === "string" && s.trim().length >= 8 && s.trim().length <= 64)
+        .map((s) => s.trim())
+    : [];
+
+  if (playerNames.length === 0 && sessionIds.length === 0) {
+    return errorResponse("Specify at least one valid playerName or sessionId to delete");
+  }
+
+  const stmts: D1PreparedStatement[] = [];
+  for (const name of playerNames.slice(0, 100)) {
+    stmts.push(env.DB.prepare("DELETE FROM leaderboard WHERE player_name = ? COLLATE NOCASE").bind(name));
+    stmts.push(env.DB.prepare("DELETE FROM quiz_sessions WHERE player_name = ? COLLATE NOCASE").bind(name));
+    stmts.push(env.DB.prepare("DELETE FROM players WHERE player_name = ? COLLATE NOCASE").bind(name));
+  }
+  for (const sid of sessionIds.slice(0, 100)) {
+    stmts.push(env.DB.prepare("DELETE FROM leaderboard WHERE session_id = ?").bind(sid));
+    stmts.push(env.DB.prepare("DELETE FROM quiz_sessions WHERE id = ?").bind(sid));
+  }
+
+  await env.DB.batch(stmts);
+  return jsonResponse({
+    ok: true,
+    deletedPlayers: playerNames.length,
+    deletedSessions: sessionIds.length,
+  });
 }
 
 interface SyncEntryPayload {
@@ -1059,6 +1248,21 @@ export default {
       }
       if (url.pathname === "/api/practice/check" && request.method === "POST") {
         return handlePracticeCheck(request, env);
+      }
+      if (url.pathname === "/api/admin/login" && request.method === "POST") {
+        return handleAdminLogin(request, env);
+      }
+      if (url.pathname === "/api/admin/overview" && request.method === "GET") {
+        return handleAdminOverview(request, env);
+      }
+      if (url.pathname === "/api/admin/export.csv" && request.method === "GET") {
+        return handleAdminExportCsv(request, env);
+      }
+      if (url.pathname === "/api/admin/quiz-status" && request.method === "POST") {
+        return handleAdminQuizStatus(request, env);
+      }
+      if (url.pathname === "/api/admin/delete" && request.method === "POST") {
+        return handleAdminDelete(request, env);
       }
       return errorResponse("Not found", 404);
     }

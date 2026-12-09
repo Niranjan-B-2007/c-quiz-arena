@@ -20,6 +20,7 @@ const migrationPath = path.join(rootDir, "migrations", "0001_init.sql");
 const gateMigrationPath = path.join(rootDir, "migrations", "0002_gate.sql");
 const entryMigrationPath = path.join(rootDir, "migrations", "0003_entry_passes.sql");
 const progressionMigrationPath = path.join(rootDir, "migrations", "0004_players_progression.sql");
+const adminMigrationPath = path.join(rootDir, "migrations", "0005_admin_settings.sql");
 
 if (!fs.existsSync(practiceSeedPath) || !fs.existsSync(bossSeedPath) || !fs.existsSync(rankedSeedPath)) {
   console.error("Missing seed SQL files. Run `npm run verify:questions` first.");
@@ -40,6 +41,7 @@ fs.cpSync(path.join(rootDir, "public"), publicOutDir, { recursive: true });
 fs.copyFileSync(path.join(rootDir, "portable", "server.mjs"), path.join(outDir, "server.mjs"));
 fs.copyFileSync(path.join(rootDir, "src", "scoring.mjs"), path.join(outDir, "scoring.mjs"));
 fs.copyFileSync(path.join(rootDir, "src", "gate.mjs"), path.join(outDir, "gate.mjs"));
+fs.copyFileSync(path.join(rootDir, "src", "admin.mjs"), path.join(outDir, "admin.mjs"));
 fs.copyFileSync(path.join(rootDir, "portable", "START.bat"), path.join(outDir, "START.bat"));
 fs.copyFileSync(path.join(rootDir, "portable", "STOP.bat"), path.join(outDir, "STOP.bat"));
 fs.copyFileSync(path.join(rootDir, "portable", "autorun.inf"), path.join(outDir, "autorun.inf"));
@@ -57,6 +59,7 @@ db.exec(fs.readFileSync(migrationPath, "utf8"));
 db.exec(fs.readFileSync(gateMigrationPath, "utf8"));
 db.exec(fs.readFileSync(entryMigrationPath, "utf8"));
 db.exec(fs.readFileSync(progressionMigrationPath, "utf8"));
+db.exec(fs.readFileSync(adminMigrationPath, "utf8"));
 db.exec("ALTER TABLE leaderboard ADD COLUMN synced INTEGER NOT NULL DEFAULT 0;");
 db.exec(fs.readFileSync(practiceSeedPath, "utf8"));
 db.exec(fs.readFileSync(bossSeedPath, "utf8"));
